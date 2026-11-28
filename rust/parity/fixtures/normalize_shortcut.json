@@ -1,0 +1,1126 @@
+{
+  "recordedOn": "win32",
+  "node": "v24.11.1",
+  "cases": [
+    {
+      "name": "darwin \"CommandOrControl+Shift+\\\\\"",
+      "input": {
+        "value": "CommandOrControl+Shift+\\",
+        "platform": "darwin"
+      },
+      "output": "cmd+shift+\\"
+    },
+    {
+      "name": "darwin \"Alt+Shift+Space\"",
+      "input": {
+        "value": "Alt+Shift+Space",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+space"
+    },
+    {
+      "name": "darwin \"Alt+Ctrl+Space\"",
+      "input": {
+        "value": "Alt+Ctrl+Space",
+        "platform": "darwin"
+      },
+      "output": "alt+ctrl+space"
+    },
+    {
+      "name": "darwin \"Alt+Shift+S\"",
+      "input": {
+        "value": "Alt+Shift+S",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+s"
+    },
+    {
+      "name": "darwin \"CommandOrControl+\\\\\"",
+      "input": {
+        "value": "CommandOrControl+\\",
+        "platform": "darwin"
+      },
+      "output": "cmd+\\"
+    },
+    {
+      "name": "darwin \"CommandOrControl+Left\"",
+      "input": {
+        "value": "CommandOrControl+Left",
+        "platform": "darwin"
+      },
+      "output": "cmd+left"
+    },
+    {
+      "name": "darwin \"CommandOrControl+Right\"",
+      "input": {
+        "value": "CommandOrControl+Right",
+        "platform": "darwin"
+      },
+      "output": "cmd+right"
+    },
+    {
+      "name": "darwin \"CommandOrControl+Up\"",
+      "input": {
+        "value": "CommandOrControl+Up",
+        "platform": "darwin"
+      },
+      "output": "cmd+up"
+    },
+    {
+      "name": "darwin \"CommandOrControl+Down\"",
+      "input": {
+        "value": "CommandOrControl+Down",
+        "platform": "darwin"
+      },
+      "output": "cmd+down"
+    },
+    {
+      "name": "darwin \"CommandOrControl+Shift+Up\"",
+      "input": {
+        "value": "CommandOrControl+Shift+Up",
+        "platform": "darwin"
+      },
+      "output": "cmd+shift+up"
+    },
+    {
+      "name": "darwin \"CommandOrControl+Shift+Down\"",
+      "input": {
+        "value": "CommandOrControl+Shift+Down",
+        "platform": "darwin"
+      },
+      "output": "cmd+shift+down"
+    },
+    {
+      "name": "darwin \"Alt+Shift+-\"",
+      "input": {
+        "value": "Alt+Shift+-",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+-"
+    },
+    {
+      "name": "darwin \"Alt+Shift+=\"",
+      "input": {
+        "value": "Alt+Shift+=",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+="
+    },
+    {
+      "name": "darwin \"Alt+Shift+0\"",
+      "input": {
+        "value": "Alt+Shift+0",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+0"
+    },
+    {
+      "name": "darwin \"CommandOrControl+Enter\"",
+      "input": {
+        "value": "CommandOrControl+Enter",
+        "platform": "darwin"
+      },
+      "output": "cmd+enter"
+    },
+    {
+      "name": "darwin \"CommandOrControl+R\"",
+      "input": {
+        "value": "CommandOrControl+R",
+        "platform": "darwin"
+      },
+      "output": "cmd+r"
+    },
+    {
+      "name": "darwin \"CommandOrControl+,\"",
+      "input": {
+        "value": "CommandOrControl+,",
+        "platform": "darwin"
+      },
+      "output": "cmd+,"
+    },
+    {
+      "name": "darwin \"Alt+Space\"",
+      "input": {
+        "value": "Alt+Space",
+        "platform": "darwin"
+      },
+      "output": "alt+space"
+    },
+    {
+      "name": "darwin \"Alt+Shift+B\"",
+      "input": {
+        "value": "Alt+Shift+B",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+b"
+    },
+    {
+      "name": "darwin \"Alt+Shift+Left\"",
+      "input": {
+        "value": "Alt+Shift+Left",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+left"
+    },
+    {
+      "name": "darwin \"Alt+Shift+Right\"",
+      "input": {
+        "value": "Alt+Shift+Right",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+right"
+    },
+    {
+      "name": "darwin \"Alt+Shift+Up\"",
+      "input": {
+        "value": "Alt+Shift+Up",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+up"
+    },
+    {
+      "name": "darwin \"Alt+Shift+Down\"",
+      "input": {
+        "value": "Alt+Shift+Down",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+down"
+    },
+    {
+      "name": "darwin \"Alt+Control+Up\"",
+      "input": {
+        "value": "Alt+Control+Up",
+        "platform": "darwin"
+      },
+      "output": "alt+ctrl+up"
+    },
+    {
+      "name": "darwin \"Alt+Control+Down\"",
+      "input": {
+        "value": "Alt+Control+Down",
+        "platform": "darwin"
+      },
+      "output": "alt+ctrl+down"
+    },
+    {
+      "name": "darwin \"CommandOrControl+Shift+Enter\"",
+      "input": {
+        "value": "CommandOrControl+Shift+Enter",
+        "platform": "darwin"
+      },
+      "output": "cmd+shift+enter"
+    },
+    {
+      "name": "darwin \"Alt+Shift+Backspace\"",
+      "input": {
+        "value": "Alt+Shift+Backspace",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+backspace"
+    },
+    {
+      "name": "darwin \"CmdOrCtrl+R\"",
+      "input": {
+        "value": "CmdOrCtrl+R",
+        "platform": "darwin"
+      },
+      "output": "cmd+r"
+    },
+    {
+      "name": "darwin \"commandorcontrol+r\"",
+      "input": {
+        "value": "commandorcontrol+r",
+        "platform": "darwin"
+      },
+      "output": "cmd+r"
+    },
+    {
+      "name": "darwin \"Command+R\"",
+      "input": {
+        "value": "Command+R",
+        "platform": "darwin"
+      },
+      "output": "cmd+r"
+    },
+    {
+      "name": "darwin \"Cmd+R\"",
+      "input": {
+        "value": "Cmd+R",
+        "platform": "darwin"
+      },
+      "output": "cmd+r"
+    },
+    {
+      "name": "darwin \"Control+R\"",
+      "input": {
+        "value": "Control+R",
+        "platform": "darwin"
+      },
+      "output": "ctrl+r"
+    },
+    {
+      "name": "darwin \"Ctrl+R\"",
+      "input": {
+        "value": "Ctrl+R",
+        "platform": "darwin"
+      },
+      "output": "ctrl+r"
+    },
+    {
+      "name": "darwin \"Option+Space\"",
+      "input": {
+        "value": "Option+Space",
+        "platform": "darwin"
+      },
+      "output": "alt+space"
+    },
+    {
+      "name": "darwin \"Super+Space\"",
+      "input": {
+        "value": "Super+Space",
+        "platform": "darwin"
+      },
+      "output": "super+space"
+    },
+    {
+      "name": "darwin \"Meta+X\"",
+      "input": {
+        "value": "Meta+X",
+        "platform": "darwin"
+      },
+      "output": "meta+x"
+    },
+    {
+      "name": "darwin \"Shift+Alt+Ctrl+Cmd+K\"",
+      "input": {
+        "value": "Shift+Alt+Ctrl+Cmd+K",
+        "platform": "darwin"
+      },
+      "output": "alt+cmd+ctrl+shift+k"
+    },
+    {
+      "name": "darwin \"Control+Option+Command+Space\"",
+      "input": {
+        "value": "Control+Option+Command+Space",
+        "platform": "darwin"
+      },
+      "output": "alt+cmd+ctrl+space"
+    },
+    {
+      "name": "darwin \" Alt + Shift + S \"",
+      "input": {
+        "value": " Alt + Shift + S ",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+s"
+    },
+    {
+      "name": "darwin \"alt+shift+s\"",
+      "input": {
+        "value": "alt+shift+s",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+s"
+    },
+    {
+      "name": "darwin \"ALT+SHIFT+S\"",
+      "input": {
+        "value": "ALT+SHIFT+S",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+s"
+    },
+    {
+      "name": "darwin \"Shift+Alt+S\"",
+      "input": {
+        "value": "Shift+Alt+S",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+s"
+    },
+    {
+      "name": "darwin \"Alt+Shift+Return\"",
+      "input": {
+        "value": "Alt+Shift+Return",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+enter"
+    },
+    {
+      "name": "darwin \"Alt+Shift+Enter\"",
+      "input": {
+        "value": "Alt+Shift+Enter",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+enter"
+    },
+    {
+      "name": "darwin \"Alt+Esc\"",
+      "input": {
+        "value": "Alt+Esc",
+        "platform": "darwin"
+      },
+      "output": "alt+escape"
+    },
+    {
+      "name": "darwin \"Alt+Escape\"",
+      "input": {
+        "value": "Alt+Escape",
+        "platform": "darwin"
+      },
+      "output": "alt+escape"
+    },
+    {
+      "name": "darwin \"Alt+Backslash\"",
+      "input": {
+        "value": "Alt+Backslash",
+        "platform": "darwin"
+      },
+      "output": "alt+\\"
+    },
+    {
+      "name": "darwin \"Ctrl+\\\\\"",
+      "input": {
+        "value": "Ctrl+\\",
+        "platform": "darwin"
+      },
+      "output": "ctrl+\\"
+    },
+    {
+      "name": "darwin \"Alt+Comma\"",
+      "input": {
+        "value": "Alt+Comma",
+        "platform": "darwin"
+      },
+      "output": "alt+,"
+    },
+    {
+      "name": "darwin \"Ctrl+,\"",
+      "input": {
+        "value": "Ctrl+,",
+        "platform": "darwin"
+      },
+      "output": "ctrl+,"
+    },
+    {
+      "name": "darwin \"Ctrl+Plus\"",
+      "input": {
+        "value": "Ctrl+Plus",
+        "platform": "darwin"
+      },
+      "output": "ctrl+plus"
+    },
+    {
+      "name": "darwin \"Ctrl++\"",
+      "input": {
+        "value": "Ctrl++",
+        "platform": "darwin"
+      },
+      "output": "+ctrl+"
+    },
+    {
+      "name": "darwin \"+\"",
+      "input": {
+        "value": "+",
+        "platform": "darwin"
+      },
+      "output": "+"
+    },
+    {
+      "name": "darwin \"\"",
+      "input": {
+        "value": "",
+        "platform": "darwin"
+      },
+      "output": ""
+    },
+    {
+      "name": "darwin \"A\"",
+      "input": {
+        "value": "A",
+        "platform": "darwin"
+      },
+      "output": "a"
+    },
+    {
+      "name": "darwin \"a\"",
+      "input": {
+        "value": "a",
+        "platform": "darwin"
+      },
+      "output": "a"
+    },
+    {
+      "name": "darwin \"F12\"",
+      "input": {
+        "value": "F12",
+        "platform": "darwin"
+      },
+      "output": "f12"
+    },
+    {
+      "name": "darwin \"Shift+F1\"",
+      "input": {
+        "value": "Shift+F1",
+        "platform": "darwin"
+      },
+      "output": "shift+f1"
+    },
+    {
+      "name": "darwin \"Ctrl+Shift+|\"",
+      "input": {
+        "value": "Ctrl+Shift+|",
+        "platform": "darwin"
+      },
+      "output": "ctrl+shift+|"
+    },
+    {
+      "name": "darwin \"Ctrl+Alt+Delete\"",
+      "input": {
+        "value": "Ctrl+Alt+Delete",
+        "platform": "darwin"
+      },
+      "output": "alt+ctrl+delete"
+    },
+    {
+      "name": "darwin \"Alt+Alt+X\"",
+      "input": {
+        "value": "Alt+Alt+X",
+        "platform": "darwin"
+      },
+      "output": "alt+alt+x"
+    },
+    {
+      "name": "darwin \"Shift+Ctrl\"",
+      "input": {
+        "value": "Shift+Ctrl",
+        "platform": "darwin"
+      },
+      "output": "shift+ctrl"
+    },
+    {
+      "name": "darwin \"Ctrl+ArrowUp\"",
+      "input": {
+        "value": "Ctrl+ArrowUp",
+        "platform": "darwin"
+      },
+      "output": "ctrl+arrowup"
+    },
+    {
+      "name": "darwin \"Ctrl+Up\"",
+      "input": {
+        "value": "Ctrl+Up",
+        "platform": "darwin"
+      },
+      "output": "ctrl+up"
+    },
+    {
+      "name": "darwin \"commandorcontrol+return\"",
+      "input": {
+        "value": "commandorcontrol+return",
+        "platform": "darwin"
+      },
+      "output": "cmd+enter"
+    },
+    {
+      "name": "darwin \"Ctrl+Shift+Backspace\"",
+      "input": {
+        "value": "Ctrl+Shift+Backspace",
+        "platform": "darwin"
+      },
+      "output": "ctrl+shift+backspace"
+    },
+    {
+      "name": "darwin \"Ctrl + Shift + Up\"",
+      "input": {
+        "value": "Ctrl + Shift + Up",
+        "platform": "darwin"
+      },
+      "output": "ctrl+shift+up"
+    },
+    {
+      "name": "darwin \"Ctrl+İ\"",
+      "input": {
+        "value": "Ctrl+İ",
+        "platform": "darwin"
+      },
+      "output": "ctrl+i̇"
+    },
+    {
+      "name": "darwin \"AltGr+E\"",
+      "input": {
+        "value": "AltGr+E",
+        "platform": "darwin"
+      },
+      "output": "altgr+e"
+    },
+    {
+      "name": "darwin \"Ctrl+Space+Shift\"",
+      "input": {
+        "value": "Ctrl+Space+Shift",
+        "platform": "darwin"
+      },
+      "output": "ctrl+space+shift"
+    },
+    {
+      "name": "win32 \"CommandOrControl+Shift+\\\\\"",
+      "input": {
+        "value": "CommandOrControl+Shift+\\",
+        "platform": "win32"
+      },
+      "output": "ctrl+shift+\\"
+    },
+    {
+      "name": "win32 \"Alt+Shift+Space\"",
+      "input": {
+        "value": "Alt+Shift+Space",
+        "platform": "win32"
+      },
+      "output": "alt+shift+space"
+    },
+    {
+      "name": "win32 \"Alt+Ctrl+Space\"",
+      "input": {
+        "value": "Alt+Ctrl+Space",
+        "platform": "win32"
+      },
+      "output": "alt+ctrl+space"
+    },
+    {
+      "name": "win32 \"Alt+Shift+S\"",
+      "input": {
+        "value": "Alt+Shift+S",
+        "platform": "win32"
+      },
+      "output": "alt+shift+s"
+    },
+    {
+      "name": "win32 \"CommandOrControl+\\\\\"",
+      "input": {
+        "value": "CommandOrControl+\\",
+        "platform": "win32"
+      },
+      "output": "ctrl+\\"
+    },
+    {
+      "name": "win32 \"CommandOrControl+Left\"",
+      "input": {
+        "value": "CommandOrControl+Left",
+        "platform": "win32"
+      },
+      "output": "ctrl+left"
+    },
+    {
+      "name": "win32 \"CommandOrControl+Right\"",
+      "input": {
+        "value": "CommandOrControl+Right",
+        "platform": "win32"
+      },
+      "output": "ctrl+right"
+    },
+    {
+      "name": "win32 \"CommandOrControl+Up\"",
+      "input": {
+        "value": "CommandOrControl+Up",
+        "platform": "win32"
+      },
+      "output": "ctrl+up"
+    },
+    {
+      "name": "win32 \"CommandOrControl+Down\"",
+      "input": {
+        "value": "CommandOrControl+Down",
+        "platform": "win32"
+      },
+      "output": "ctrl+down"
+    },
+    {
+      "name": "win32 \"CommandOrControl+Shift+Up\"",
+      "input": {
+        "value": "CommandOrControl+Shift+Up",
+        "platform": "win32"
+      },
+      "output": "ctrl+shift+up"
+    },
+    {
+      "name": "win32 \"CommandOrControl+Shift+Down\"",
+      "input": {
+        "value": "CommandOrControl+Shift+Down",
+        "platform": "win32"
+      },
+      "output": "ctrl+shift+down"
+    },
+    {
+      "name": "win32 \"Alt+Shift+-\"",
+      "input": {
+        "value": "Alt+Shift+-",
+        "platform": "win32"
+      },
+      "output": "alt+shift+-"
+    },
+    {
+      "name": "win32 \"Alt+Shift+=\"",
+      "input": {
+        "value": "Alt+Shift+=",
+        "platform": "win32"
+      },
+      "output": "alt+shift+="
+    },
+    {
+      "name": "win32 \"Alt+Shift+0\"",
+      "input": {
+        "value": "Alt+Shift+0",
+        "platform": "win32"
+      },
+      "output": "alt+shift+0"
+    },
+    {
+      "name": "win32 \"CommandOrControl+Enter\"",
+      "input": {
+        "value": "CommandOrControl+Enter",
+        "platform": "win32"
+      },
+      "output": "ctrl+enter"
+    },
+    {
+      "name": "win32 \"CommandOrControl+R\"",
+      "input": {
+        "value": "CommandOrControl+R",
+        "platform": "win32"
+      },
+      "output": "ctrl+r"
+    },
+    {
+      "name": "win32 \"CommandOrControl+,\"",
+      "input": {
+        "value": "CommandOrControl+,",
+        "platform": "win32"
+      },
+      "output": "ctrl+,"
+    },
+    {
+      "name": "win32 \"Alt+Space\"",
+      "input": {
+        "value": "Alt+Space",
+        "platform": "win32"
+      },
+      "output": "alt+space"
+    },
+    {
+      "name": "win32 \"Alt+Shift+B\"",
+      "input": {
+        "value": "Alt+Shift+B",
+        "platform": "win32"
+      },
+      "output": "alt+shift+b"
+    },
+    {
+      "name": "win32 \"Alt+Shift+Left\"",
+      "input": {
+        "value": "Alt+Shift+Left",
+        "platform": "win32"
+      },
+      "output": "alt+shift+left"
+    },
+    {
+      "name": "win32 \"Alt+Shift+Right\"",
+      "input": {
+        "value": "Alt+Shift+Right",
+        "platform": "win32"
+      },
+      "output": "alt+shift+right"
+    },
+    {
+      "name": "win32 \"Alt+Shift+Up\"",
+      "input": {
+        "value": "Alt+Shift+Up",
+        "platform": "win32"
+      },
+      "output": "alt+shift+up"
+    },
+    {
+      "name": "win32 \"Alt+Shift+Down\"",
+      "input": {
+        "value": "Alt+Shift+Down",
+        "platform": "win32"
+      },
+      "output": "alt+shift+down"
+    },
+    {
+      "name": "win32 \"Alt+Control+Up\"",
+      "input": {
+        "value": "Alt+Control+Up",
+        "platform": "win32"
+      },
+      "output": "alt+ctrl+up"
+    },
+    {
+      "name": "win32 \"Alt+Control+Down\"",
+      "input": {
+        "value": "Alt+Control+Down",
+        "platform": "win32"
+      },
+      "output": "alt+ctrl+down"
+    },
+    {
+      "name": "win32 \"CommandOrControl+Shift+Enter\"",
+      "input": {
+        "value": "CommandOrControl+Shift+Enter",
+        "platform": "win32"
+      },
+      "output": "ctrl+shift+enter"
+    },
+    {
+      "name": "win32 \"Alt+Shift+Backspace\"",
+      "input": {
+        "value": "Alt+Shift+Backspace",
+        "platform": "win32"
+      },
+      "output": "alt+shift+backspace"
+    },
+    {
+      "name": "win32 \"CmdOrCtrl+R\"",
+      "input": {
+        "value": "CmdOrCtrl+R",
+        "platform": "win32"
+      },
+      "output": "ctrl+r"
+    },
+    {
+      "name": "win32 \"commandorcontrol+r\"",
+      "input": {
+        "value": "commandorcontrol+r",
+        "platform": "win32"
+      },
+      "output": "ctrl+r"
+    },
+    {
+      "name": "win32 \"Command+R\"",
+      "input": {
+        "value": "Command+R",
+        "platform": "win32"
+      },
+      "output": "cmd+r"
+    },
+    {
+      "name": "win32 \"Cmd+R\"",
+      "input": {
+        "value": "Cmd+R",
+        "platform": "win32"
+      },
+      "output": "cmd+r"
+    },
+    {
+      "name": "win32 \"Control+R\"",
+      "input": {
+        "value": "Control+R",
+        "platform": "win32"
+      },
+      "output": "ctrl+r"
+    },
+    {
+      "name": "win32 \"Ctrl+R\"",
+      "input": {
+        "value": "Ctrl+R",
+        "platform": "win32"
+      },
+      "output": "ctrl+r"
+    },
+    {
+      "name": "win32 \"Option+Space\"",
+      "input": {
+        "value": "Option+Space",
+        "platform": "win32"
+      },
+      "output": "alt+space"
+    },
+    {
+      "name": "win32 \"Super+Space\"",
+      "input": {
+        "value": "Super+Space",
+        "platform": "win32"
+      },
+      "output": "super+space"
+    },
+    {
+      "name": "win32 \"Meta+X\"",
+      "input": {
+        "value": "Meta+X",
+        "platform": "win32"
+      },
+      "output": "meta+x"
+    },
+    {
+      "name": "win32 \"Shift+Alt+Ctrl+Cmd+K\"",
+      "input": {
+        "value": "Shift+Alt+Ctrl+Cmd+K",
+        "platform": "win32"
+      },
+      "output": "alt+cmd+ctrl+shift+k"
+    },
+    {
+      "name": "win32 \"Control+Option+Command+Space\"",
+      "input": {
+        "value": "Control+Option+Command+Space",
+        "platform": "win32"
+      },
+      "output": "alt+cmd+ctrl+space"
+    },
+    {
+      "name": "win32 \" Alt + Shift + S \"",
+      "input": {
+        "value": " Alt + Shift + S ",
+        "platform": "win32"
+      },
+      "output": "alt+shift+s"
+    },
+    {
+      "name": "win32 \"alt+shift+s\"",
+      "input": {
+        "value": "alt+shift+s",
+        "platform": "win32"
+      },
+      "output": "alt+shift+s"
+    },
+    {
+      "name": "win32 \"ALT+SHIFT+S\"",
+      "input": {
+        "value": "ALT+SHIFT+S",
+        "platform": "win32"
+      },
+      "output": "alt+shift+s"
+    },
+    {
+      "name": "win32 \"Shift+Alt+S\"",
+      "input": {
+        "value": "Shift+Alt+S",
+        "platform": "win32"
+      },
+      "output": "alt+shift+s"
+    },
+    {
+      "name": "win32 \"Alt+Shift+Return\"",
+      "input": {
+        "value": "Alt+Shift+Return",
+        "platform": "win32"
+      },
+      "output": "alt+shift+enter"
+    },
+    {
+      "name": "win32 \"Alt+Shift+Enter\"",
+      "input": {
+        "value": "Alt+Shift+Enter",
+        "platform": "win32"
+      },
+      "output": "alt+shift+enter"
+    },
+    {
+      "name": "win32 \"Alt+Esc\"",
+      "input": {
+        "value": "Alt+Esc",
+        "platform": "win32"
+      },
+      "output": "alt+escape"
+    },
+    {
+      "name": "win32 \"Alt+Escape\"",
+      "input": {
+        "value": "Alt+Escape",
+        "platform": "win32"
+      },
+      "output": "alt+escape"
+    },
+    {
+      "name": "win32 \"Alt+Backslash\"",
+      "input": {
+        "value": "Alt+Backslash",
+        "platform": "win32"
+      },
+      "output": "alt+\\"
+    },
+    {
+      "name": "win32 \"Ctrl+\\\\\"",
+      "input": {
+        "value": "Ctrl+\\",
+        "platform": "win32"
+      },
+      "output": "ctrl+\\"
+    },
+    {
+      "name": "win32 \"Alt+Comma\"",
+      "input": {
+        "value": "Alt+Comma",
+        "platform": "win32"
+      },
+      "output": "alt+,"
+    },
+    {
+      "name": "win32 \"Ctrl+,\"",
+      "input": {
+        "value": "Ctrl+,",
+        "platform": "win32"
+      },
+      "output": "ctrl+,"
+    },
+    {
+      "name": "win32 \"Ctrl+Plus\"",
+      "input": {
+        "value": "Ctrl+Plus",
+        "platform": "win32"
+      },
+      "output": "ctrl+plus"
+    },
+    {
+      "name": "win32 \"Ctrl++\"",
+      "input": {
+        "value": "Ctrl++",
+        "platform": "win32"
+      },
+      "output": "+ctrl+"
+    },
+    {
+      "name": "win32 \"+\"",
+      "input": {
+        "value": "+",
+        "platform": "win32"
+      },
+      "output": "+"
+    },
+    {
+      "name": "win32 \"\"",
+      "input": {
+        "value": "",
+        "platform": "win32"
+      },
+      "output": ""
+    },
+    {
+      "name": "win32 \"A\"",
+      "input": {
+        "value": "A",
+        "platform": "win32"
+      },
+      "output": "a"
+    },
+    {
+      "name": "win32 \"a\"",
+      "input": {
+        "value": "a",
+        "platform": "win32"
+      },
+      "output": "a"
+    },
+    {
+      "name": "win32 \"F12\"",
+      "input": {
+        "value": "F12",
+        "platform": "win32"
+      },
+      "output": "f12"
+    },
+    {
+      "name": "win32 \"Shift+F1\"",
+      "input": {
+        "value": "Shift+F1",
+        "platform": "win32"
+      },
+      "output": "shift+f1"
+    },
+    {
+      "name": "win32 \"Ctrl+Shift+|\"",
+      "input": {
+        "value": "Ctrl+Shift+|",
+        "platform": "win32"
+      },
+      "output": "ctrl+shift+|"
+    },
+    {
+      "name": "win32 \"Ctrl+Alt+Delete\"",
+      "input": {
+        "value": "Ctrl+Alt+Delete",
+        "platform": "win32"
+      },
+      "output": "alt+ctrl+delete"
+    },
+    {
+      "name": "win32 \"Alt+Alt+X\"",
+      "input": {
+        "value": "Alt+Alt+X",
+        "platform": "win32"
+      },
+      "output": "alt+alt+x"
+    },
+    {
+      "name": "win32 \"Shift+Ctrl\"",
+      "input": {
+        "value": "Shift+Ctrl",
+        "platform": "win32"
+      },
+      "output": "shift+ctrl"
+    },
+    {
+      "name": "win32 \"Ctrl+ArrowUp\"",
+      "input": {
+        "value": "Ctrl+ArrowUp",
+        "platform": "win32"
+      },
+      "output": "ctrl+arrowup"
+    },
+    {
+      "name": "win32 \"Ctrl+Up\"",
+      "input": {
+        "value": "Ctrl+Up",
+        "platform": "win32"
+      },
+      "output": "ctrl+up"
+    },
+    {
+      "name": "win32 \"commandorcontrol+return\"",
+      "input": {
+        "value": "commandorcontrol+return",
+        "platform": "win32"
+      },
+      "output": "ctrl+enter"
+    },
+    {
+      "name": "win32 \"Ctrl+Shift+Backspace\"",
+      "input": {
+        "value": "Ctrl+Shift+Backspace",
+        "platform": "win32"
+      },
+      "output": "ctrl+shift+backspace"
+    },
+    {
+      "name": "win32 \"Ctrl + Shift + Up\"",
+      "input": {
+        "value": "Ctrl + Shift + Up",
+        "platform": "win32"
+      },
+      "output": "ctrl+shift+up"
+    },
+    {
+      "name": "win32 \"Ctrl+İ\"",
+      "input": {
+        "value": "Ctrl+İ",
+        "platform": "win32"
+      },
+      "output": "ctrl+i̇"
+    },
+    {
+      "name": "win32 \"AltGr+E\"",
+      "input": {
+        "value": "AltGr+E",
+        "platform": "win32"
+      },
+      "output": "altgr+e"
+    },
+    {
+      "name": "win32 \"Ctrl+Space+Shift\"",
+      "input": {
+        "value": "Ctrl+Space+Shift",
+        "platform": "win32"
+      },
+      "output": "ctrl+space+shift"
+    }
+  ]
+}

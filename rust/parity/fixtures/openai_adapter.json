@@ -1,0 +1,2271 @@
+{
+  "recordedOn": "win32",
+  "node": "v24.11.1",
+  "openaiSdk": "6.49.0",
+  "note": "Requests were captured from globalThis.fetch with the provider constructed exactly as in production. httpCalls[].headers keeps only stable headers. Error messages of engineDependent cases are produced by the openai SDK version above.",
+  "cases": [
+    {
+      "name": "normal stream",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\" Hello\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\" world \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Hello world"
+      },
+      "onText": [
+        " Hello",
+        " Hello world "
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "text and image",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Look.",
+          "text": "Context",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "cG5n"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Seen\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Seen"
+      },
+      "onText": [
+        "Seen"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Look."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Context"
+                  },
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/png;base64,cG5n"
+                    }
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "image only, no text part",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Screenshot only",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "cG5n"
+            },
+            {
+              "mimeType": "image/jpeg",
+              "data": "anBn"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"B\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "B"
+      },
+      "onText": [
+        "B"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Screenshot only"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/png;base64,cG5n"
+                    }
+                  },
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/jpeg;base64,anBn"
+                    }
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "instructions only sends empty user content",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Only system"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "ok"
+      },
+      "onText": [
+        "ok"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Only system"
+              },
+              {
+                "role": "user",
+                "content": []
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "empty text string is omitted",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "I",
+          "text": ""
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "ok"
+      },
+      "onText": [
+        "ok"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "I"
+              },
+              {
+                "role": "user",
+                "content": []
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "refusal",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"refusal\":\"No\"},\"finish_reason\":null}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "error": "The agent declined this request.",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "refusal after content",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Partial\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"refusal\":\"I cannot\"},\"finish_reason\":null}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "error": "The agent declined this request.",
+      "onText": [
+        "Partial"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "length with partial content",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"partial\"},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "error": "The agent response reached the provider's output limit. Try a shorter request.",
+      "onText": [
+        "partial"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "length on a later empty chunk",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"abc\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "error": "The agent response reached the provider's output limit. Try a shorter request.",
+      "onText": [
+        "abc"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "content filter",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"content_filter\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "error": "The agent response was blocked by the provider's content filter.",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "content filter after content",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Some\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\" text\"},\"finish_reason\":\"content_filter\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "error": "The agent response was blocked by the provider's content filter.",
+      "onText": [
+        "Some",
+        "Some text"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "empty stream",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":null}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "error": "The agent returned an empty response. Check that the model supports this request.",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "no chunks at all",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: [DONE]\n\n"
+          }
+        ]
+      },
+      "error": "The agent returned an empty response. Check that the model supports this request.",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "whitespace-only content",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"   \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\\n\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "error": "The agent returned an empty response. Check that the model supports this request.",
+      "onText": [
+        "   ",
+        "   \n"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "usage chunk with no choices is skipped",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[],\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1,\"total_tokens\":2}}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Hi"
+      },
+      "onText": [
+        "Hi"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "content after stop is still appended",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"A\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"B\"},\"finish_reason\":null}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "AB"
+      },
+      "onText": [
+        "A",
+        "AB"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "unicode content split across chunks",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Olá \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"日本 😀\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Olá 日本 😀"
+      },
+      "onText": [
+        "Olá ",
+        "Olá 日本 😀"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "HTTP 401 JSON error",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 401,
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": "{\"error\":{\"message\":\"Incorrect API key provided.\",\"type\":\"invalid_request_error\",\"code\":\"invalid_api_key\"}}"
+          }
+        ]
+      },
+      "error": "401 Incorrect API key provided.",
+      "errorName": "AuthenticationError",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "HTTP 401 plain text",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 401,
+            "headers": {
+              "content-type": "text/plain"
+            },
+            "body": "invalid key"
+          }
+        ]
+      },
+      "error": "401 invalid key",
+      "errorName": "AuthenticationError",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "HTTP 400 unsupported parameter",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-5.4-mini"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 400,
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": "{\"error\":{\"message\":\"Unsupported value: 'reasoning_effort' does not support 'none' with this model.\",\"type\":\"invalid_request_error\",\"param\":\"reasoning_effort\"}}"
+          }
+        ]
+      },
+      "error": "400 Unsupported value: 'reasoning_effort' does not support 'none' with this model.",
+      "errorName": "BadRequestError",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-5.4-mini",
+            "reasoning_effort": "none",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "HTTP 404 model not found",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "no-such-model"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 404,
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": "{\"error\":{\"message\":\"The model `no-such-model` does not exist.\",\"type\":\"invalid_request_error\"}}"
+          }
+        ]
+      },
+      "error": "404 The model `no-such-model` does not exist.",
+      "errorName": "NotFoundError",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "no-such-model",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "HTTP 500 twice (one retry, then fail)",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 500,
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": "{\"error\":{\"message\":\"Server error\"}}"
+          },
+          {
+            "status": 500,
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": "{\"error\":{\"message\":\"Server error again\"}}"
+          }
+        ]
+      },
+      "error": "500 Server error again",
+      "errorName": "InternalServerError",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        },
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "1"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "HTTP 500 then success",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 500,
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": "{\"error\":{\"message\":\"Server error\"}}"
+          },
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Recovered\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Recovered"
+      },
+      "onText": [
+        "Recovered"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        },
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "1"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "HTTP 429 then success",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 429,
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": "{\"error\":{\"message\":\"Rate limit\"}}"
+          },
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"After limit\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "After limit"
+      },
+      "onText": [
+        "After limit"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        },
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "1"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "network error twice",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "throw": "fetch failed"
+          },
+          {
+            "throw": "fetch failed"
+          }
+        ]
+      },
+      "error": "Connection error.",
+      "errorName": "APIConnectionError",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        },
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "1"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "error event inside the stream",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":null}]}\n\ndata: {\"error\":{\"message\":\"Stream broke\",\"type\":\"server_error\"}}\n\n"
+          }
+        ]
+      },
+      "error": "Stream broke",
+      "errorName": "APIError",
+      "onText": [
+        "Hi"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "malformed SSE data",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {not json}\n\n"
+          }
+        ]
+      },
+      "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+      "errorName": "SyntaxError",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer briefly."
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "reasoning_effort for gpt-6.2-sol",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol"
+        },
+        "request": {
+          "instructions": "Meeting mode",
+          "text": "Transcript",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "cG5n"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Answer\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Answer"
+      },
+      "onText": [
+        "Answer"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "reasoning_effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Meeting mode"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript"
+                  },
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/png;base64,cG5n"
+                    }
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "reasoning_effort for gpt-6.1-terra",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.1-terra"
+        },
+        "request": {
+          "instructions": "Meeting mode",
+          "text": "Transcript",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "cG5n"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Answer\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Answer"
+      },
+      "onText": [
+        "Answer"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.1-terra",
+            "reasoning_effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Meeting mode"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript"
+                  },
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/png;base64,cG5n"
+                    }
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "reasoning_effort for gpt-6-luna",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6-luna"
+        },
+        "request": {
+          "instructions": "Meeting mode",
+          "text": "Transcript",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "cG5n"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Answer\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Answer"
+      },
+      "onText": [
+        "Answer"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6-luna",
+            "reasoning_effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Meeting mode"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript"
+                  },
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/png;base64,cG5n"
+                    }
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "reasoning_effort for gpt-6.2-astra",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-astra"
+        },
+        "request": {
+          "instructions": "Meeting mode",
+          "text": "Transcript",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "cG5n"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Answer\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Answer"
+      },
+      "onText": [
+        "Answer"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-astra",
+            "reasoning_effort": "medium",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Meeting mode"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript"
+                  },
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/png;base64,cG5n"
+                    }
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "reasoning_effort for gpt-5.4-mini",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-5.4-mini"
+        },
+        "request": {
+          "instructions": "Meeting mode",
+          "text": "Transcript",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "cG5n"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Answer\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Answer"
+      },
+      "onText": [
+        "Answer"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-5.4-mini",
+            "reasoning_effort": "none",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Meeting mode"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript"
+                  },
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/png;base64,cG5n"
+                    }
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "reasoning_effort for gpt-4.1-mini",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-4.1-mini"
+        },
+        "request": {
+          "instructions": "Meeting mode",
+          "text": "Transcript",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "cG5n"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Answer\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Answer"
+      },
+      "onText": [
+        "Answer"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-4.1-mini",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Meeting mode"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript"
+                  },
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/png;base64,cG5n"
+                    }
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "reasoning_effort for custom-model",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "custom-model"
+        },
+        "request": {
+          "instructions": "Meeting mode",
+          "text": "Transcript",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "cG5n"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Answer\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Answer"
+      },
+      "onText": [
+        "Answer"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "custom-model",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Meeting mode"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript"
+                  },
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/png;base64,cG5n"
+                    }
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "reasoning_effort for GPT-5.4-MINI",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "GPT-5.4-MINI"
+        },
+        "request": {
+          "instructions": "Meeting mode",
+          "text": "Transcript",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "cG5n"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Answer\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Answer"
+      },
+      "onText": [
+        "Answer"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "GPT-5.4-MINI",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Meeting mode"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Transcript"
+                  },
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/png;base64,cG5n"
+                    }
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod assets;
+mod automation;
 mod controller;
 mod model;
 mod services;
@@ -75,8 +76,13 @@ fn initial_state() -> model::AppState {
 }
 
 fn run_app(instance: Option<copilot_platform::single_instance::Instance>, cx: &mut App) {
-    let secrets: Arc<dyn copilot_core::SecretStore> = Arc::new(copilot_platform::secrets::KeyringSecretStore::new());
-    let services = services::Services::new(secrets, copilot_core::paths::app_data_dir());
+    // Test isolation: COPILOT_DATA_DIR replaces %APPDATA%\Meeting Copilot and keeps keys in memory.
+    let (secrets, data_dir): (Arc<dyn copilot_core::SecretStore>, std::path::PathBuf) = match std::env::var_os("COPILOT_DATA_DIR") {
+        Some(dir) => (Arc::new(copilot_core::MemorySecretStore::default()), dir.into()),
+        None => (Arc::new(copilot_platform::secrets::KeyringSecretStore::new()), copilot_core::paths::app_data_dir()),
+    };
+    let _ = std::fs::create_dir_all(&data_dir);
+    let services = services::Services::new(secrets, data_dir);
     let mut store_value = Store::with_services(initial_state(), services);
     store_value.state.overlay_opacity = {
         let p: i32 = store_value.state.setting("OVERLAY_OPACITY").parse().unwrap_or(100);
@@ -91,6 +97,8 @@ fn run_app(instance: Option<copilot_platform::single_instance::Instance>, cx: &m
         win::hide(*hwnd);
     }
     cx.set_global(AppWindows { store: store.clone(), workspace: None, overlay, overlay_suppressed: false });
+    // Place the overlay on the preferred display (`selectedDisplay()`).
+    windows::on_store_event(&StoreEvent::ResetOverlay, cx);
     windows::open_workspace(cx);
     windows::start_overlay_autosize(cx);
     tray::create(cx);
@@ -105,6 +113,8 @@ fn run_app(instance: Option<copilot_platform::single_instance::Instance>, cx: &m
         s.refresh_from_services();
     });
 
+    automation::start(store.clone(), cx);
+
     // One loop polls hotkeys, the tray menu and second-instance signals.
     cx.spawn(async move |cx| {
         loop {
@@ -117,10 +127,19 @@ fn run_app(instance: Option<copilot_platform::single_instance::Instance>, cx: &m
                         windows::open_workspace(cx);
                     }
                 }
+                let in_front = {
+                    let fg = win::foreground();
+                    let w = cx.global::<AppWindows>();
+                    w.workspace.as_ref().is_some_and(|x| x.2 == fg) || w.overlay.as_ref().is_some_and(|x| x.2 == fg)
+                };
+                store.update(cx, |s, _| s.update_contextual_hotkeys(in_front));
                 let pressed = store.update(cx, |s, _| s.services.as_mut().and_then(|svc| svc.hotkeys.as_mut()).map(|h| h.poll()).unwrap_or_default());
                 for (name, state) in pressed {
                     if state != copilot_platform::hotkeys::Pressed::Down {
                         continue;
+                    }
+                    if std::env::var("COPILOT_DEBUG").is_ok() {
+                        eprintln!("hotkey {name}");
                     }
                     if let Some(action) = shortcuts::action_for(&name) {
                         Store::dispatch(&store, action, cx);

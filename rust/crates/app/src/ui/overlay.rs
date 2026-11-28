@@ -15,6 +15,8 @@ pub struct OverlayView {
     composer: Entity<InputState>,
     transcript_open: bool,
     more_open: bool,
+    mode_menu_open: bool,
+    focus: FocusHandle,
     /// Height of the card plus its margins, measured at the last paint.
     pub content_height: f32,
     pub reply_scroll: ScrollHandle,
@@ -70,6 +72,8 @@ impl OverlayView {
             composer,
             transcript_open: false,
             more_open: false,
+            mode_menu_open: false,
+            focus: cx.focus_handle(),
             content_height: 0.,
             reply_scroll: ScrollHandle::new(),
             backdrop: false,
@@ -116,6 +120,19 @@ impl OverlayView {
     fn act(&self, action: Action, cx: &mut Context<Self>) {
         Store::dispatch(&self.store, action, cx);
     }
+}
+
+fn tool_button_owned(id: SharedString, label: String, pressed: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px(px(7.))
+        .py(px(6.))
+        .rounded(px(7.))
+        .text_color(if pressed { rgb(0xa6d4f3) } else { rgb(0xdbd7d3) })
+        .when(pressed, |d| d.bg(rgba(0x67b6e818)))
+        .cursor_pointer()
+        .hover(|s| s.bg(rgba(0xffffff10)))
+        .child(label)
 }
 
 fn pill_colors(status: Status) -> (Rgba, Option<Rgba>) {
@@ -382,7 +399,10 @@ impl Render for OverlayView {
                                 .bg(rgba(0xffffff0a))
                                 .text_color(rgb(0xdbd7d3))
                                 .cursor_pointer()
-                                .on_click(cx.listener(|this, _, _, cx| this.act(Action::CycleMode, cx)))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.mode_menu_open = !this.mode_menu_open;
+                                    cx.notify()
+                                }))
                                 .child(div().overflow_hidden().whitespace_nowrap().text_ellipsis().child(mode_title))
                                 .child(gpui_kit::component::Icon::new(gpui_kit::component::IconName::ChevronDown).size(px(12.)).text_color(rgb(0xdbd7d3))),
                         )
@@ -440,6 +460,30 @@ impl Render for OverlayView {
                 .child(tool_button("overlay-quit", "Quit".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::Quit, cx))))
         });
 
+        // The `<select>` in the original opens a native list; here the list opens inside the
+        // card (a popup would be clipped by the overlay window), and the window grows to fit.
+        let mode_menu = (self.mode_menu_open && !stealth).then(|| {
+            div()
+                .flex()
+                .flex_none()
+                .flex_wrap()
+                .gap(px(4.))
+                .mx(px(14.))
+                .mb(px(10.))
+                .p(px(7.))
+                .rounded(px(8.))
+                .bg(rgb(0x262525))
+                .text_size(px(11.))
+                .opacity(text_opacity)
+                .children(state.modes.iter().map(|m| {
+                    let id = m.id.clone();
+                    tool_button_owned(SharedString::from(format!("overlay-mode-{}", m.id)), m.title.clone(), m.id == state.selected_mode).on_click(cx.listener(move |this, _, _, cx| {
+                        this.mode_menu_open = false;
+                        this.act(Action::ChooseMode(id.clone()), cx)
+                    }))
+                }))
+        });
+
         let transcript = (self.transcript_open && !stealth).then(|| {
             let text = if state.transcript.is_empty() { "Recognized speech will appear here.".to_string() } else { state.transcript.clone() };
             div()
@@ -487,6 +531,7 @@ impl Render for OverlayView {
             .children(improve)
             .children(composer)
             .children(toolbar)
+            .children(mode_menu)
             .children(more)
             .children(transcript);
 
@@ -494,6 +539,18 @@ impl Render for OverlayView {
         div()
             .size_full()
             .when(self.backdrop, |d| d.bg(t::o_backdrop()))
+            .track_focus(&self.focus)
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                // `Escape` in overlay.js dismisses the panel.
+                if event.keystroke.key == "escape" && !event.keystroke.modifiers.modified() {
+                    this.act(Action::DismissOverlay, cx);
+                    cx.stop_propagation();
+                    return;
+                }
+                if crate::shortcuts::handle_local(&this.store, &event.keystroke, cx) {
+                    cx.stop_propagation();
+                }
+            }))
             .child(
                 div()
                     .px(px(14.))

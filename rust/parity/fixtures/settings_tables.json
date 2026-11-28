@@ -1,0 +1,421 @@
+{
+  "recordedOn": "win32",
+  "node": "v24.11.1",
+  "cases": [
+    {
+      "name": "settingDefaults",
+      "input": null,
+      "output": [
+        [
+          "AGENT_PROVIDER",
+          "openai"
+        ],
+        [
+          "AGENT_MODEL",
+          "gpt-4.1-mini"
+        ],
+        [
+          "OVERLAY_OPACITY",
+          "100"
+        ],
+        [
+          "MEETING_AUDIO_LANGUAGE",
+          "en-US"
+        ],
+        [
+          "OUTPUT_LANGUAGE",
+          "en-US"
+        ],
+        [
+          "AUDIO_SOURCE",
+          "system"
+        ],
+        [
+          "OVERLAY_DISPLAY",
+          "primary"
+        ],
+        [
+          "AUTO_LAUNCH",
+          "off"
+        ],
+        [
+          "STT_PROVIDER",
+          "auto"
+        ],
+        [
+          "HOTKEY",
+          "CommandOrControl+Shift+\\"
+        ],
+        [
+          "SCREENSHOT_HOTKEY",
+          "Alt+Shift+Space"
+        ],
+        [
+          "FULL_SCREENSHOT_HOTKEY",
+          "Alt+Ctrl+Space"
+        ],
+        [
+          "STEALTH_HOTKEY",
+          "Alt+Shift+S"
+        ],
+        [
+          "OVERLAY_TOGGLE_HOTKEY",
+          "CommandOrControl+\\"
+        ],
+        [
+          "OVERLAY_LEFT_HOTKEY",
+          "CommandOrControl+Left"
+        ],
+        [
+          "OVERLAY_RIGHT_HOTKEY",
+          "CommandOrControl+Right"
+        ],
+        [
+          "OVERLAY_UP_HOTKEY",
+          "CommandOrControl+Up"
+        ],
+        [
+          "OVERLAY_DOWN_HOTKEY",
+          "CommandOrControl+Down"
+        ],
+        [
+          "OVERLAY_SCROLL_UP_HOTKEY",
+          "CommandOrControl+Shift+Up"
+        ],
+        [
+          "OVERLAY_SCROLL_DOWN_HOTKEY",
+          "CommandOrControl+Shift+Down"
+        ],
+        [
+          "OVERLAY_OPACITY_DOWN_HOTKEY",
+          "Alt+Shift+-"
+        ],
+        [
+          "OVERLAY_OPACITY_UP_HOTKEY",
+          "Alt+Shift+="
+        ],
+        [
+          "OVERLAY_RESET_HOTKEY",
+          "Alt+Shift+0"
+        ],
+        [
+          "SCREEN_ASSIST_HOTKEY",
+          "CommandOrControl+Enter"
+        ],
+        [
+          "CLEAR_CHAT_HOTKEY",
+          "CommandOrControl+R"
+        ],
+        [
+          "SETTINGS_HOTKEY",
+          "CommandOrControl+,"
+        ]
+      ]
+    },
+    {
+      "name": "secretKeys",
+      "input": null,
+      "output": [
+        "AGENT_API_KEY",
+        "STT_PROVIDER_API_KEY"
+      ]
+    },
+    {
+      "name": "shortcutKeys",
+      "input": null,
+      "output": [
+        "HOTKEY",
+        "SCREENSHOT_HOTKEY",
+        "FULL_SCREENSHOT_HOTKEY",
+        "STEALTH_HOTKEY",
+        "OVERLAY_TOGGLE_HOTKEY",
+        "OVERLAY_LEFT_HOTKEY",
+        "OVERLAY_RIGHT_HOTKEY",
+        "OVERLAY_UP_HOTKEY",
+        "OVERLAY_DOWN_HOTKEY",
+        "OVERLAY_SCROLL_UP_HOTKEY",
+        "OVERLAY_SCROLL_DOWN_HOTKEY",
+        "OVERLAY_OPACITY_DOWN_HOTKEY",
+        "OVERLAY_OPACITY_UP_HOTKEY",
+        "OVERLAY_RESET_HOTKEY",
+        "SCREEN_ASSIST_HOTKEY",
+        "CLEAR_CHAT_HOTKEY",
+        "SETTINGS_HOTKEY"
+      ]
+    },
+    {
+      "name": "legacyShortcutDefaults",
+      "input": null,
+      "output": [
+        [
+          "HOTKEY",
+          "Alt+Space"
+        ],
+        [
+          "OVERLAY_TOGGLE_HOTKEY",
+          "Alt+Shift+B"
+        ],
+        [
+          "OVERLAY_LEFT_HOTKEY",
+          "Alt+Shift+Left"
+        ],
+        [
+          "OVERLAY_RIGHT_HOTKEY",
+          "Alt+Shift+Right"
+        ],
+        [
+          "OVERLAY_UP_HOTKEY",
+          "Alt+Shift+Up"
+        ],
+        [
+          "OVERLAY_DOWN_HOTKEY",
+          "Alt+Shift+Down"
+        ],
+        [
+          "OVERLAY_SCROLL_UP_HOTKEY",
+          "Alt+Control+Up"
+        ],
+        [
+          "OVERLAY_SCROLL_DOWN_HOTKEY",
+          "Alt+Control+Down"
+        ],
+        [
+          "SCREEN_ASSIST_HOTKEY",
+          "CommandOrControl+Shift+Enter"
+        ],
+        [
+          "CLEAR_CHAT_HOTKEY",
+          "Alt+Shift+Backspace"
+        ]
+      ]
+    },
+    {
+      "name": "meetingLanguages",
+      "input": null,
+      "output": [
+        [
+          "en-US",
+          "English"
+        ],
+        [
+          "pt-BR",
+          "Portuguese (Brazil)"
+        ],
+        [
+          "es-ES",
+          "Spanish"
+        ],
+        [
+          "fr-FR",
+          "French"
+        ],
+        [
+          "de-DE",
+          "German"
+        ],
+        [
+          "it-IT",
+          "Italian"
+        ],
+        [
+          "ja-JP",
+          "Japanese"
+        ],
+        [
+          "ko-KR",
+          "Korean"
+        ],
+        [
+          "zh-CN",
+          "Mandarin Chinese"
+        ]
+      ]
+    },
+    {
+      "name": "blank-allowed keys (behavioural)",
+      "input": null,
+      "output": [
+        "HOTKEY",
+        "SCREENSHOT_HOTKEY",
+        "FULL_SCREENSHOT_HOTKEY",
+        "OVERLAY_TOGGLE_HOTKEY",
+        "OVERLAY_LEFT_HOTKEY",
+        "OVERLAY_RIGHT_HOTKEY",
+        "OVERLAY_UP_HOTKEY",
+        "OVERLAY_DOWN_HOTKEY",
+        "OVERLAY_SCROLL_UP_HOTKEY",
+        "OVERLAY_SCROLL_DOWN_HOTKEY",
+        "OVERLAY_OPACITY_DOWN_HOTKEY",
+        "OVERLAY_OPACITY_UP_HOTKEY",
+        "OVERLAY_RESET_HOTKEY",
+        "SCREEN_ASSIST_HOTKEY",
+        "CLEAR_CHAT_HOTKEY",
+        "SETTINGS_HOTKEY"
+      ]
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=unset",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {}
+      },
+      "output": "English"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"en-US\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "en-US"
+        }
+      },
+      "output": "English"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"pt-BR\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "pt-BR"
+        }
+      },
+      "output": "Portuguese (Brazil)"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"es-ES\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "es-ES"
+        }
+      },
+      "output": "Spanish"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"fr-FR\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "fr-FR"
+        }
+      },
+      "output": "French"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"de-DE\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "de-DE"
+        }
+      },
+      "output": "German"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"it-IT\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "it-IT"
+        }
+      },
+      "output": "Italian"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"ja-JP\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "ja-JP"
+        }
+      },
+      "output": "Japanese"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"ko-KR\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "ko-KR"
+        }
+      },
+      "output": "Korean"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"zh-CN\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "zh-CN"
+        }
+      },
+      "output": "Mandarin Chinese"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": ""
+        }
+      },
+      "output": "English"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"xx\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "xx"
+        }
+      },
+      "output": "English"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\" pt-BR \"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": " pt-BR "
+        }
+      },
+      "output": "English"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"pt-br\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "pt-br"
+        }
+      },
+      "output": "English"
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"toString\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "toString"
+        }
+      },
+      "output": {
+        "nonString": "function",
+        "asText": "function toString() { [native code] }"
+      }
+    },
+    {
+      "name": "outputLanguage OUTPUT_LANGUAGE=\"constructor\"",
+      "fn": "outputLanguage",
+      "input": {
+        "env": {
+          "OUTPUT_LANGUAGE": "constructor"
+        }
+      },
+      "output": {
+        "nonString": "function",
+        "asText": "function Object() { [native code] }"
+      }
+    }
+  ]
+}

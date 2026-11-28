@@ -1,0 +1,554 @@
+{
+  "recordedOn": "win32",
+  "node": "v24.11.1",
+  "cases": [
+    {
+      "name": "readAgentConfig: empty",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {}
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "",
+        "model": "gpt-4.1-mini"
+      }
+    },
+    {
+      "name": "missingAgentKeys: empty",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {}
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
+      "name": "readAgentConfig: key only",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "key"
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "key",
+        "model": "gpt-4.1-mini"
+      }
+    },
+    {
+      "name": "missingAgentKeys: key only",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "key"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "readAgentConfig: key trimmed",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "  key  "
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "key",
+        "model": "gpt-4.1-mini"
+      }
+    },
+    {
+      "name": "missingAgentKeys: key trimmed",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "  key  "
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "readAgentConfig: whitespace key",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "   "
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "",
+        "model": "gpt-4.1-mini"
+      }
+    },
+    {
+      "name": "missingAgentKeys: whitespace key",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "   "
+        }
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
+      "name": "readAgentConfig: openai upper with spaces",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": " OPENAI ",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "k",
+        "model": "gpt-4.1-mini"
+      }
+    },
+    {
+      "name": "missingAgentKeys: openai upper with spaces",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": " OPENAI ",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "readAgentConfig: cursor default model",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "cursor",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": {
+        "provider": "cursor",
+        "apiKey": "k",
+        "model": "composer-2.5"
+      }
+    },
+    {
+      "name": "missingAgentKeys: cursor default model",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "cursor",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "readAgentConfig: Cursor mixed case",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "Cursor"
+        }
+      },
+      "output": {
+        "provider": "cursor",
+        "apiKey": "",
+        "model": "composer-2.5"
+      }
+    },
+    {
+      "name": "missingAgentKeys: Cursor mixed case",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "Cursor"
+        }
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
+      "name": "readAgentConfig: cursor custom model trimmed",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "cursor",
+          "AGENT_MODEL": " gpt-5 ",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": {
+        "provider": "cursor",
+        "apiKey": "k",
+        "model": "gpt-5"
+      }
+    },
+    {
+      "name": "missingAgentKeys: cursor custom model trimmed",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "cursor",
+          "AGENT_MODEL": " gpt-5 ",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "readAgentConfig: openai custom model",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_MODEL": "gpt-6.2-sol",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "k",
+        "model": "gpt-6.2-sol"
+      }
+    },
+    {
+      "name": "missingAgentKeys: openai custom model",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_MODEL": "gpt-6.2-sol",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "readAgentConfig: whitespace model falls back",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_MODEL": "   "
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "",
+        "model": "gpt-4.1-mini"
+      }
+    },
+    {
+      "name": "missingAgentKeys: whitespace model falls back",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_MODEL": "   "
+        }
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
+      "name": "readAgentConfig: blank provider falls back to openai",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": ""
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "",
+        "model": "gpt-4.1-mini"
+      }
+    },
+    {
+      "name": "missingAgentKeys: blank provider falls back to openai",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": ""
+        }
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
+      "name": "readAgentConfig: whitespace provider falls back to openai",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "   "
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "",
+        "model": "gpt-4.1-mini"
+      }
+    },
+    {
+      "name": "missingAgentKeys: whitespace provider falls back to openai",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "   "
+        }
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
+      "name": "readAgentConfig: unknown provider",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "Anthropic",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "error": "Unknown AGENT_PROVIDER \"anthropic\". Choose openai or cursor."
+    },
+    {
+      "name": "missingAgentKeys: unknown provider",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "Anthropic",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "error": "Unknown AGENT_PROVIDER \"anthropic\". Choose openai or cursor."
+    },
+    {
+      "name": "readAgentConfig: removed provider claude",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "claude"
+        }
+      },
+      "error": "Unknown AGENT_PROVIDER \"claude\". Choose openai or cursor."
+    },
+    {
+      "name": "missingAgentKeys: removed provider claude",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "claude"
+        }
+      },
+      "error": "Unknown AGENT_PROVIDER \"claude\". Choose openai or cursor."
+    },
+    {
+      "name": "readAgentConfig: legacy keys ignored",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "OPENAI_API_KEY": "old",
+          "CURSOR_API_KEY": "old"
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "",
+        "model": "gpt-4.1-mini"
+      }
+    },
+    {
+      "name": "missingAgentKeys: legacy keys ignored",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "OPENAI_API_KEY": "old",
+          "CURSOR_API_KEY": "old"
+        }
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
+      "name": "readAgentConfig: STT key does not count",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "stt"
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "",
+        "model": "gpt-4.1-mini"
+      }
+    },
+    {
+      "name": "missingAgentKeys: STT key does not count",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "stt"
+        }
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
+      "name": "missingKeys (env.ts, process.env): empty",
+      "fn": "missingKeys",
+      "input": {
+        "env": {}
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
+      "name": "missingKeys (env.ts, process.env): agent key only",
+      "fn": "missingKeys",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "missingKeys (env.ts, process.env): stt openai without key",
+      "fn": "missingKeys",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "k",
+          "STT_PROVIDER": "openai"
+        }
+      },
+      "output": [
+        "STT_PROVIDER_API_KEY"
+      ]
+    },
+    {
+      "name": "missingKeys (env.ts, process.env): stt groq without either key",
+      "fn": "missingKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq"
+        }
+      },
+      "output": [
+        "AGENT_API_KEY",
+        "STT_PROVIDER_API_KEY"
+      ]
+    },
+    {
+      "name": "missingKeys (env.ts, process.env): stt key only (auto picks openai)",
+      "fn": "missingKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "s"
+        }
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
+      "name": "missingKeys (env.ts, process.env): both keys",
+      "fn": "missingKeys",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "k",
+          "STT_PROVIDER_API_KEY": "s"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "missingKeys (env.ts, process.env): macos needs no stt key",
+      "fn": "missingKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "macos"
+        }
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
+      "name": "missingKeys (env.ts, process.env): invalid agent provider throws",
+      "fn": "missingKeys",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "bad"
+        }
+      },
+      "error": "Unknown AGENT_PROVIDER \"bad\". Choose openai or cursor."
+    },
+    {
+      "name": "missingKeys (env.ts, process.env): invalid stt provider throws",
+      "fn": "missingKeys",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "k",
+          "STT_PROVIDER": "bad"
+        }
+      },
+      "error": "Unknown STT_PROVIDER \"bad\". Choose auto, macos, openai, or groq.",
+      "errorName": "TranscribeError"
+    },
+    {
+      "name": "createAgentProvider: no key",
+      "fn": "createAgentProvider",
+      "input": {
+        "env": {}
+      },
+      "error": "AGENT_API_KEY is not set. See .env.example."
+    },
+    {
+      "name": "createAgentProvider: openai with key",
+      "fn": "createAgentProvider",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": {
+        "adapter": "OpenAIProvider"
+      }
+    },
+    {
+      "name": "createAgentProvider: cursor with key",
+      "fn": "createAgentProvider",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "cursor",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": {
+        "adapter": "CursorProvider"
+      }
+    },
+    {
+      "name": "createAgentProvider: whitespace key",
+      "fn": "createAgentProvider",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": " "
+        }
+      },
+      "error": "AGENT_API_KEY is not set. See .env.example."
+    }
+  ]
+}

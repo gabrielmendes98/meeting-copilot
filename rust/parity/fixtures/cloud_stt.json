@@ -1,0 +1,1368 @@
+{
+  "recordedOn": "win32",
+  "node": "v24.11.1",
+  "note": "httpCalls[].form lists FormData entries in order; file entries show name/type/size/base64. Language comes from process.env.MEETING_AUDIO_LANGUAGE at call time.",
+  "cases": [
+    {
+      "name": "openai ok trims text",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\" Hello meeting. \"}"
+        }
+      },
+      "output": {
+        "text": "Hello meeting."
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "groq ok",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq",
+          "STT_PROVIDER_API_KEY": "gsk-key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"Olá\"}"
+        }
+      },
+      "output": {
+        "text": "Olá"
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.groq.com/openai/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer gsk-key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "whisper-large-v3-turbo"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "file name comes from the path",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "chunk-0007.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"x\"}"
+        }
+      },
+      "output": {
+        "text": "x"
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "chunk-0007.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "extra JSON fields ignored",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"Hi\",\"language\":\"en\",\"duration\":1.2}"
+        }
+      },
+      "output": {
+        "text": "Hi"
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "whitespace text rejected",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"   \"}"
+        }
+      },
+      "error": "Transcription came back empty.",
+      "errorName": "TranscribeError",
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "whitespace text allowed when allowEmpty",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": true,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"   \"}"
+        }
+      },
+      "output": {
+        "text": ""
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "missing text field",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"result\":\"x\"}"
+        }
+      },
+      "error": "Transcription came back empty.",
+      "errorName": "TranscribeError",
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "non-string text",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":123}"
+        }
+      },
+      "error": "Transcription came back empty.",
+      "errorName": "TranscribeError",
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "JSON null",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "null"
+        }
+      },
+      "error": "Transcription came back empty.",
+      "errorName": "TranscribeError",
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "JSON null allowed when allowEmpty",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": true,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "null"
+        }
+      },
+      "output": {
+        "text": ""
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "non-JSON body",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "bad json",
+          "headers": {
+            "content-type": "text/plain"
+          }
+        }
+      },
+      "error": "Transcription failed: Unexpected token 'b', \"bad json\" is not valid JSON",
+      "errorName": "TranscribeError",
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "HTTP 401",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 401,
+          "body": "invalid key",
+          "headers": {
+            "content-type": "text/plain"
+          }
+        }
+      },
+      "error": "STT failed (401): invalid key",
+      "errorName": "TranscribeError",
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "HTTP 500 body cut to 400 characters",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 500,
+          "body": "e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45 e46 e47 e48 e49 e50 e51 e52 e53 e54 e55 e56 e57 e58 e59 e60 e61 e62 e63 e64 e65 e66 e67 e68 e69 e70 e71 e72 e73 e74 e75 e76 e77 e78 e79 e80 e81 e82 e83 e84 e85 e86 e87 e88 e89 e90 e91 e92 e93 e94 e95 e96 e97 e98 e99 e100 e101 e102 e103 e104 e105 e106 e107 e108 e109 e110 e111 ",
+          "headers": {
+            "content-type": "text/plain"
+          }
+        }
+      },
+      "error": "STT failed (500): e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45 e46 e47 e48 e49 e50 e51 e52 e53 e54 e55 e56 e57 e58 e59 e60 e61 e62 e63 e64 e65 e66 e67 e68 e69 e70 e71 e72 e73 e74 e75 e76 e77 e78 e79 e80 e81 e82 e83 e84 e85 e86 e87 e88 e89 e90 e91 e92 e93 e94 e95 e96 e97 e98 e99 e100 e101 ",
+      "errorName": "TranscribeError",
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "HTTP 413 JSON body",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 413,
+          "body": "{\"error\":{\"message\":\"File too large\"}}"
+        }
+      },
+      "error": "STT failed (413): {\"error\":{\"message\":\"File too large\"}}",
+      "errorName": "TranscribeError",
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "HTTP 429 even with allowEmpty",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": true,
+        "disposedFirst": false,
+        "response": {
+          "status": 429,
+          "body": ""
+        }
+      },
+      "error": "STT failed (429): ",
+      "errorName": "TranscribeError",
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "network error",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "throw": "socket hang up"
+        }
+      },
+      "error": "Transcription failed: socket hang up",
+      "errorName": "TranscribeError",
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "non-Error thrown",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "throw": "non-error"
+        }
+      },
+      "error": "Transcription failed: boom",
+      "errorName": "TranscribeError",
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "empty WAV (44 bytes) never uploads",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRiQAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YQAAAAA=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"never\"}"
+        }
+      },
+      "error": "Captured audio is empty.",
+      "errorName": "TranscribeError",
+      "httpCalls": []
+    },
+    {
+      "name": "0-byte file never uploads",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"never\"}"
+        }
+      },
+      "error": "Captured audio is empty.",
+      "errorName": "TranscribeError",
+      "httpCalls": []
+    },
+    {
+      "name": "45-byte WAV uploads",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRiUAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YQEAAAAA",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"tiny\"}"
+        }
+      },
+      "output": {
+        "text": "tiny"
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 45,
+                "base64": "UklGRiUAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YQEAAAAA"
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "disposed provider cancels before reading",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": true,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"never\"}"
+        }
+      },
+      "error": "Transcription was cancelled.",
+      "errorName": "TranscribeError",
+      "httpCalls": []
+    },
+    {
+      "name": "language from MEETING_AUDIO_LANGUAGE=unset",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"x\"}"
+        }
+      },
+      "output": {
+        "text": "x"
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "language from MEETING_AUDIO_LANGUAGE=\"\"",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key",
+          "MEETING_AUDIO_LANGUAGE": ""
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"x\"}"
+        }
+      },
+      "output": {
+        "text": "x"
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "language from MEETING_AUDIO_LANGUAGE=\"pt-BR\"",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key",
+          "MEETING_AUDIO_LANGUAGE": "pt-BR"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"x\"}"
+        }
+      },
+      "output": {
+        "text": "x"
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "pt"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "language from MEETING_AUDIO_LANGUAGE=\"zh-CN\"",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key",
+          "MEETING_AUDIO_LANGUAGE": "zh-CN"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"x\"}"
+        }
+      },
+      "output": {
+        "text": "x"
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "zh"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "language from MEETING_AUDIO_LANGUAGE=\"en\"",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key",
+          "MEETING_AUDIO_LANGUAGE": "en"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"x\"}"
+        }
+      },
+      "output": {
+        "text": "x"
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "en"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "language from MEETING_AUDIO_LANGUAGE=\"xx-YY\"",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key",
+          "MEETING_AUDIO_LANGUAGE": "xx-YY"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"x\"}"
+        }
+      },
+      "output": {
+        "text": "x"
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "xx"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "language from MEETING_AUDIO_LANGUAGE=\"ja-JP-u-ca-japanese\"",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key",
+          "MEETING_AUDIO_LANGUAGE": "ja-JP-u-ca-japanese"
+        },
+        "fileName": "clip.wav",
+        "wavBase64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM=",
+        "allowEmpty": false,
+        "disposedFirst": false,
+        "response": {
+          "status": 200,
+          "body": "{\"text\":\"x\"}"
+        }
+      },
+      "output": {
+        "text": "x"
+      },
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/audio/transcriptions",
+          "method": "POST",
+          "headers": {
+            "Authorization": "Bearer key"
+          },
+          "hasSignal": true,
+          "form": [
+            [
+              "file",
+              {
+                "fileName": "clip.wav",
+                "type": "audio/wav",
+                "size": 128,
+                "base64": "UklGRngAAABXQVZFZm10IBAAAAABAAIAgLsAAADuAgAEABAAZGF0YVQAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlM="
+              }
+            ],
+            [
+              "model",
+              "gpt-4o-mini-transcribe"
+            ],
+            [
+              "language",
+              "ja"
+            ],
+            [
+              "response_format",
+              "json"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

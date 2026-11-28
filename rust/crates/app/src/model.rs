@@ -140,6 +140,9 @@ pub struct AppState {
     pub context_text: String,
     pub meetings: Vec<MeetingItem>,
     pub notice: Option<Notice>,
+    /// Result of "Check Windows permissions" (`#permission-status`).
+    pub permission_status: Option<String>,
+    pub microphone_denied: bool,
     /// Fixed clock text for reference stills; `None` in normal use.
     pub clock_override: Option<String>,
 }

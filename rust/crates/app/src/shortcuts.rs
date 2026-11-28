@@ -85,6 +85,20 @@ pub fn keystroke_accelerator(keystroke: &Keystroke) -> Option<String> {
     Some(normalize_shortcut(&joined, Platform::Win32))
 }
 
+/// In-window shortcuts (`attachLocalShortcuts`): runs the matching action and reports
+/// whether the key press was consumed.
+pub fn handle_local(store: &gpui_kit::Entity<crate::controller::Store>, keystroke: &Keystroke, cx: &mut gpui_kit::App) -> bool {
+    if std::env::var("COPILOT_DEBUG").is_ok() {
+        eprintln!("local key {:?} mods ctrl={} alt={} shift={}", keystroke.key, keystroke.modifiers.control, keystroke.modifiers.alt, keystroke.modifiers.shift);
+    }
+    let Some(accelerator) = keystroke_accelerator(keystroke) else { return false };
+    let settings = store.read(cx).state.settings.clone();
+    let key = match_binding(&accelerator, SHORTCUT_KEYS.iter().map(|k| (*k, settings.get(*k).map(String::as_str).unwrap_or(""))));
+    let Some(action) = key.and_then(action_for) else { return false };
+    crate::controller::Store::dispatch(store, action, cx);
+    true
+}
+
 /// The setting whose binding matches a key press.
 pub fn match_binding<'a>(accelerator: &str, bindings: impl Iterator<Item = (&'a str, &'a str)>) -> Option<&'a str> {
     bindings

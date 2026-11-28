@@ -1,0 +1,818 @@
+{
+  "recordedOn": "win32",
+  "node": "v24.11.1",
+  "cases": [
+    {
+      "name": "pickTranscriptionProvider: empty",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {}
+      },
+      "output": "macos"
+    },
+    {
+      "name": "readTranscriptionConfig: empty",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {}
+      },
+      "output": {
+        "provider": "macos",
+        "mode": "live"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: empty",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {}
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: stt key selects openai",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        }
+      },
+      "output": "openai"
+    },
+    {
+      "name": "readTranscriptionConfig: stt key selects openai",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "mode": "rotating",
+        "apiKey": "key",
+        "model": "gpt-4o-mini-transcribe",
+        "url": "https://api.openai.com/v1/audio/transcriptions"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: stt key selects openai",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "key"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: whitespace stt key stays macos",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "  "
+        }
+      },
+      "output": "macos"
+    },
+    {
+      "name": "readTranscriptionConfig: whitespace stt key stays macos",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "  "
+        }
+      },
+      "output": {
+        "provider": "macos",
+        "mode": "live"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: whitespace stt key stays macos",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER_API_KEY": "  "
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: agent key does not count",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "key",
+          "AGENT_PROVIDER": "openai"
+        }
+      },
+      "output": "macos"
+    },
+    {
+      "name": "readTranscriptionConfig: agent key does not count",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "key",
+          "AGENT_PROVIDER": "openai"
+        }
+      },
+      "output": {
+        "provider": "macos",
+        "mode": "live"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: agent key does not count",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "key",
+          "AGENT_PROVIDER": "openai"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: legacy keys ignored",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "OPENAI_API_KEY": "old",
+          "GROQ_API_KEY": "old"
+        }
+      },
+      "output": "macos"
+    },
+    {
+      "name": "readTranscriptionConfig: legacy keys ignored",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "OPENAI_API_KEY": "old",
+          "GROQ_API_KEY": "old"
+        }
+      },
+      "output": {
+        "provider": "macos",
+        "mode": "live"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: legacy keys ignored",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "OPENAI_API_KEY": "old",
+          "GROQ_API_KEY": "old"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: auto explicit",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "auto"
+        }
+      },
+      "output": "macos"
+    },
+    {
+      "name": "readTranscriptionConfig: auto explicit",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "auto"
+        }
+      },
+      "output": {
+        "provider": "macos",
+        "mode": "live"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: auto explicit",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "auto"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: AUTO with key",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": " AUTO ",
+          "STT_PROVIDER_API_KEY": " k "
+        }
+      },
+      "output": "openai"
+    },
+    {
+      "name": "readTranscriptionConfig: AUTO with key",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": " AUTO ",
+          "STT_PROVIDER_API_KEY": " k "
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "mode": "rotating",
+        "apiKey": "k",
+        "model": "gpt-4o-mini-transcribe",
+        "url": "https://api.openai.com/v1/audio/transcriptions"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: AUTO with key",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": " AUTO ",
+          "STT_PROVIDER_API_KEY": " k "
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: blank provider is auto",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": ""
+        }
+      },
+      "output": "macos"
+    },
+    {
+      "name": "readTranscriptionConfig: blank provider is auto",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": ""
+        }
+      },
+      "output": {
+        "provider": "macos",
+        "mode": "live"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: blank provider is auto",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": ""
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: whitespace provider is auto",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "   ",
+          "STT_PROVIDER_API_KEY": "k"
+        }
+      },
+      "output": "openai"
+    },
+    {
+      "name": "readTranscriptionConfig: whitespace provider is auto",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "   ",
+          "STT_PROVIDER_API_KEY": "k"
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "mode": "rotating",
+        "apiKey": "k",
+        "model": "gpt-4o-mini-transcribe",
+        "url": "https://api.openai.com/v1/audio/transcriptions"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: whitespace provider is auto",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "   ",
+          "STT_PROVIDER_API_KEY": "k"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: macos",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "macos"
+        }
+      },
+      "output": "macos"
+    },
+    {
+      "name": "readTranscriptionConfig: macos",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "macos"
+        }
+      },
+      "output": {
+        "provider": "macos",
+        "mode": "live"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: macos",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "macos"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: macos with key",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "macos",
+          "STT_PROVIDER_API_KEY": "k"
+        }
+      },
+      "output": "macos"
+    },
+    {
+      "name": "readTranscriptionConfig: macos with key",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "macos",
+          "STT_PROVIDER_API_KEY": "k"
+        }
+      },
+      "output": {
+        "provider": "macos",
+        "mode": "live"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: macos with key",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "macos",
+          "STT_PROVIDER_API_KEY": "k"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: speech alias",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": " SPEECH "
+        }
+      },
+      "output": "macos"
+    },
+    {
+      "name": "readTranscriptionConfig: speech alias",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": " SPEECH "
+        }
+      },
+      "output": {
+        "provider": "macos",
+        "mode": "live"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: speech alias",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": " SPEECH "
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: local alias",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "local"
+        }
+      },
+      "output": "macos"
+    },
+    {
+      "name": "readTranscriptionConfig: local alias",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "local"
+        }
+      },
+      "output": {
+        "provider": "macos",
+        "mode": "live"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: local alias",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "local"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: openai without key",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "openai"
+        }
+      },
+      "output": "openai"
+    },
+    {
+      "name": "readTranscriptionConfig: openai without key",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "openai"
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "mode": "rotating",
+        "apiKey": "",
+        "model": "gpt-4o-mini-transcribe",
+        "url": "https://api.openai.com/v1/audio/transcriptions"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: openai without key",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "openai"
+        }
+      },
+      "output": [
+        "STT_PROVIDER_API_KEY"
+      ]
+    },
+    {
+      "name": "pickTranscriptionProvider: openai with key trimmed",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "OpenAI",
+          "STT_PROVIDER_API_KEY": " secret "
+        }
+      },
+      "output": "openai"
+    },
+    {
+      "name": "readTranscriptionConfig: openai with key trimmed",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "OpenAI",
+          "STT_PROVIDER_API_KEY": " secret "
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "mode": "rotating",
+        "apiKey": "secret",
+        "model": "gpt-4o-mini-transcribe",
+        "url": "https://api.openai.com/v1/audio/transcriptions"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: openai with key trimmed",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "OpenAI",
+          "STT_PROVIDER_API_KEY": " secret "
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: groq without key",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq"
+        }
+      },
+      "output": "groq"
+    },
+    {
+      "name": "readTranscriptionConfig: groq without key",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq"
+        }
+      },
+      "output": {
+        "provider": "groq",
+        "mode": "rotating",
+        "apiKey": "",
+        "model": "whisper-large-v3-turbo",
+        "url": "https://api.groq.com/openai/v1/audio/transcriptions"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: groq without key",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq"
+        }
+      },
+      "output": [
+        "STT_PROVIDER_API_KEY"
+      ]
+    },
+    {
+      "name": "pickTranscriptionProvider: groq with key",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "Groq",
+          "STT_PROVIDER_API_KEY": "gsk"
+        }
+      },
+      "output": "groq"
+    },
+    {
+      "name": "readTranscriptionConfig: groq with key",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "Groq",
+          "STT_PROVIDER_API_KEY": "gsk"
+        }
+      },
+      "output": {
+        "provider": "groq",
+        "mode": "rotating",
+        "apiKey": "gsk",
+        "model": "whisper-large-v3-turbo",
+        "url": "https://api.groq.com/openai/v1/audio/transcriptions"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: groq with key",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "Groq",
+          "STT_PROVIDER_API_KEY": "gsk"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "pickTranscriptionProvider: groq with agent key only",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq",
+          "AGENT_API_KEY": "agent"
+        }
+      },
+      "output": "groq"
+    },
+    {
+      "name": "readTranscriptionConfig: groq with agent key only",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq",
+          "AGENT_API_KEY": "agent"
+        }
+      },
+      "output": {
+        "provider": "groq",
+        "mode": "rotating",
+        "apiKey": "",
+        "model": "whisper-large-v3-turbo",
+        "url": "https://api.groq.com/openai/v1/audio/transcriptions"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: groq with agent key only",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq",
+          "AGENT_API_KEY": "agent"
+        }
+      },
+      "output": [
+        "STT_PROVIDER_API_KEY"
+      ]
+    },
+    {
+      "name": "pickTranscriptionProvider: groq with whitespace key",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq",
+          "STT_PROVIDER_API_KEY": " "
+        }
+      },
+      "output": "groq"
+    },
+    {
+      "name": "readTranscriptionConfig: groq with whitespace key",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq",
+          "STT_PROVIDER_API_KEY": " "
+        }
+      },
+      "output": {
+        "provider": "groq",
+        "mode": "rotating",
+        "apiKey": "",
+        "model": "whisper-large-v3-turbo",
+        "url": "https://api.groq.com/openai/v1/audio/transcriptions"
+      }
+    },
+    {
+      "name": "missingTranscriptionKeys: groq with whitespace key",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq",
+          "STT_PROVIDER_API_KEY": " "
+        }
+      },
+      "output": [
+        "STT_PROVIDER_API_KEY"
+      ]
+    },
+    {
+      "name": "pickTranscriptionProvider: unknown provider",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "Whisper"
+        }
+      },
+      "error": "Unknown STT_PROVIDER \"whisper\". Choose auto, macos, openai, or groq.",
+      "errorName": "TranscribeError"
+    },
+    {
+      "name": "readTranscriptionConfig: unknown provider",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "Whisper"
+        }
+      },
+      "error": "Unknown STT_PROVIDER \"whisper\". Choose auto, macos, openai, or groq.",
+      "errorName": "TranscribeError"
+    },
+    {
+      "name": "missingTranscriptionKeys: unknown provider",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "Whisper"
+        }
+      },
+      "error": "Unknown STT_PROVIDER \"whisper\". Choose auto, macos, openai, or groq.",
+      "errorName": "TranscribeError"
+    },
+    {
+      "name": "pickTranscriptionProvider: typo provider with key",
+      "fn": "pickTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "typo",
+          "STT_PROVIDER_API_KEY": "k"
+        }
+      },
+      "error": "Unknown STT_PROVIDER \"typo\". Choose auto, macos, openai, or groq.",
+      "errorName": "TranscribeError"
+    },
+    {
+      "name": "readTranscriptionConfig: typo provider with key",
+      "fn": "readTranscriptionConfig",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "typo",
+          "STT_PROVIDER_API_KEY": "k"
+        }
+      },
+      "error": "Unknown STT_PROVIDER \"typo\". Choose auto, macos, openai, or groq.",
+      "errorName": "TranscribeError"
+    },
+    {
+      "name": "missingTranscriptionKeys: typo provider with key",
+      "fn": "missingTranscriptionKeys",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "typo",
+          "STT_PROVIDER_API_KEY": "k"
+        }
+      },
+      "error": "Unknown STT_PROVIDER \"typo\". Choose auto, macos, openai, or groq.",
+      "errorName": "TranscribeError"
+    },
+    {
+      "name": "createTranscriptionProvider: openai no key",
+      "fn": "createTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "openai"
+        }
+      },
+      "error": "STT_PROVIDER_API_KEY is not set. See .env.example.",
+      "errorName": "TranscribeError"
+    },
+    {
+      "name": "createTranscriptionProvider: groq no key",
+      "fn": "createTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq"
+        }
+      },
+      "error": "STT_PROVIDER_API_KEY is not set. See .env.example.",
+      "errorName": "TranscribeError"
+    },
+    {
+      "name": "createTranscriptionProvider: openai key",
+      "fn": "createTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "openai",
+          "STT_PROVIDER_API_KEY": "k"
+        }
+      },
+      "output": {
+        "adapter": "CloudTranscriptionProvider"
+      }
+    },
+    {
+      "name": "createTranscriptionProvider: groq key",
+      "fn": "createTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "groq",
+          "STT_PROVIDER_API_KEY": "k"
+        }
+      },
+      "output": {
+        "adapter": "CloudTranscriptionProvider"
+      }
+    },
+    {
+      "name": "createTranscriptionProvider: macos",
+      "fn": "createTranscriptionProvider",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "macos"
+        }
+      },
+      "output": {
+        "adapter": "MacosTranscriptionProvider"
+      }
+    }
+  ]
+}

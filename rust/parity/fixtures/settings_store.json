@@ -1,0 +1,1289 @@
+{
+  "recordedOn": "win32",
+  "node": "v24.11.1",
+  "safeStorage": "fake: encryptString(v) = Buffer(\"enc:\" + v); file stores base64 of that",
+  "cases": [
+    {
+      "name": "no settings file",
+      "fn": "loadSettings",
+      "input": {
+        "settingsJson": null,
+        "env": {}
+      },
+      "output": {
+        "env": {}
+      }
+    },
+    {
+      "name": "stored values override env (Object.assign)",
+      "fn": "loadSettings",
+      "input": {
+        "settingsJson": {
+          "AGENT_MODEL": "gpt-4o",
+          "HOTKEY": "Alt+1",
+          "shortcutVersion": "2"
+        },
+        "env": {
+          "AGENT_MODEL": "from-env"
+        }
+      },
+      "output": {
+        "env": {
+          "AGENT_MODEL": "gpt-4o",
+          "HOTKEY": "Alt+1"
+        }
+      }
+    },
+    {
+      "name": "non-string stored values ignored",
+      "fn": "loadSettings",
+      "input": {
+        "settingsJson": {
+          "AGENT_MODEL": 5,
+          "OVERLAY_OPACITY": 70,
+          "HOTKEY": null,
+          "shortcutVersion": "2"
+        },
+        "env": {}
+      },
+      "output": {
+        "env": {}
+      }
+    },
+    {
+      "name": "unknown stored keys ignored",
+      "fn": "loadSettings",
+      "input": {
+        "settingsJson": {
+          "SOMETHING": "x",
+          "OPENAI_API_KEY": "k",
+          "shortcutVersion": "2"
+        },
+        "env": {}
+      },
+      "output": {
+        "env": {}
+      }
+    },
+    {
+      "name": "secrets decrypted (fake safeStorage: base64 of \"enc:\" + value)",
+      "fn": "loadSettings",
+      "input": {
+        "settingsJson": {
+          "AGENT_API_KEY": "ZW5jOnNrLWFnZW50",
+          "STT_PROVIDER_API_KEY": "ZW5jOmdzay1zdHQ=",
+          "shortcutVersion": "2"
+        },
+        "env": {}
+      },
+      "output": {
+        "env": {
+          "AGENT_API_KEY": "sk-agent",
+          "STT_PROVIDER_API_KEY": "gsk-stt"
+        }
+      }
+    },
+    {
+      "name": "legacy shortcuts migrate without shortcutVersion",
+      "fn": "loadSettings",
+      "input": {
+        "settingsJson": {
+          "HOTKEY": "Alt+Space",
+          "OVERLAY_TOGGLE_HOTKEY": "Alt+Shift+B",
+          "OVERLAY_LEFT_HOTKEY": "Alt+Shift+Left",
+          "OVERLAY_RIGHT_HOTKEY": "Alt+Shift+Right",
+          "OVERLAY_UP_HOTKEY": "Alt+Shift+Up",
+          "OVERLAY_DOWN_HOTKEY": "Alt+Shift+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "Alt+Control+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "Alt+Control+Down",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Shift+Enter",
+          "CLEAR_CHAT_HOTKEY": "Alt+Shift+Backspace"
+        },
+        "env": {}
+      },
+      "output": {
+        "env": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R"
+        }
+      }
+    },
+    {
+      "name": "legacy migration is case-insensitive and trims",
+      "fn": "loadSettings",
+      "input": {
+        "settingsJson": {
+          "HOTKEY": "  alt+SPACE  ",
+          "CLEAR_CHAT_HOTKEY": "alt+shift+backspace"
+        },
+        "env": {}
+      },
+      "output": {
+        "env": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R"
+        }
+      }
+    },
+    {
+      "name": "legacy migration skipped with shortcutVersion \"2\"",
+      "fn": "loadSettings",
+      "input": {
+        "settingsJson": {
+          "HOTKEY": "Alt+Space",
+          "shortcutVersion": "2"
+        },
+        "env": {}
+      },
+      "output": {
+        "env": {
+          "HOTKEY": "Alt+Space"
+        }
+      }
+    },
+    {
+      "name": "legacy migration with shortcutVersion 2 (number) still migrates",
+      "fn": "loadSettings",
+      "input": {
+        "settingsJson": {
+          "HOTKEY": "Alt+Space",
+          "shortcutVersion": 2
+        },
+        "env": {}
+      },
+      "output": {
+        "env": {
+          "HOTKEY": "CommandOrControl+Shift+\\"
+        }
+      }
+    },
+    {
+      "name": "legacy value only in env is migrated",
+      "fn": "loadSettings",
+      "input": {
+        "settingsJson": {},
+        "env": {
+          "HOTKEY": "Alt+Space",
+          "OVERLAY_TOGGLE_HOTKEY": "alt+shift+b"
+        }
+      },
+      "output": {
+        "env": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\"
+        }
+      }
+    },
+    {
+      "name": "non-legacy custom shortcut kept",
+      "fn": "loadSettings",
+      "input": {
+        "settingsJson": {
+          "HOTKEY": "Alt+7"
+        },
+        "env": {}
+      },
+      "output": {
+        "env": {
+          "HOTKEY": "Alt+7"
+        }
+      }
+    },
+    {
+      "name": "blank stored shortcut kept",
+      "fn": "loadSettings",
+      "input": {
+        "settingsJson": {
+          "HOTKEY": "",
+          "shortcutVersion": "2"
+        },
+        "env": {}
+      },
+      "output": {
+        "env": {
+          "HOTKEY": ""
+        }
+      }
+    },
+    {
+      "name": "malformed settings.json throws",
+      "fn": "loadSettings",
+      "engineDependent": true,
+      "input": {
+        "settingsJson": "{not json",
+        "env": {}
+      },
+      "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+      "errorName": "SyntaxError"
+    },
+    {
+      "name": "empty env gives defaults",
+      "fn": "publicSettings",
+      "input": {
+        "env": {}
+      },
+      "output": {
+        "values": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "shortcutDefaults": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "hasAgentKey": false,
+        "hasTranscriptionKey": false
+      }
+    },
+    {
+      "name": "values trimmed; blank non-shortcut falls back",
+      "fn": "publicSettings",
+      "input": {
+        "env": {
+          "AGENT_MODEL": "  gpt-4o ",
+          "AUDIO_SOURCE": "   ",
+          "OVERLAY_OPACITY": ""
+        }
+      },
+      "output": {
+        "values": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4o",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "shortcutDefaults": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "hasAgentKey": false,
+        "hasTranscriptionKey": false
+      }
+    },
+    {
+      "name": "blank shortcut stays blank, whitespace trims to blank",
+      "fn": "publicSettings",
+      "input": {
+        "env": {
+          "HOTKEY": "",
+          "OVERLAY_TOGGLE_HOTKEY": "   ",
+          "SCREENSHOT_HOTKEY": " Alt+1 "
+        }
+      },
+      "output": {
+        "values": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "",
+          "SCREENSHOT_HOTKEY": "Alt+1",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "shortcutDefaults": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "hasAgentKey": false,
+        "hasTranscriptionKey": false
+      }
+    },
+    {
+      "name": "provider names lower-cased",
+      "fn": "publicSettings",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "OpenAI",
+          "STT_PROVIDER": "GROQ"
+        }
+      },
+      "output": {
+        "values": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "groq",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "shortcutDefaults": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "hasAgentKey": false,
+        "hasTranscriptionKey": false
+      }
+    },
+    {
+      "name": "cursor without model shows composer-2.5",
+      "fn": "publicSettings",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "Cursor"
+        }
+      },
+      "output": {
+        "values": {
+          "AGENT_PROVIDER": "cursor",
+          "AGENT_MODEL": "composer-2.5",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "shortcutDefaults": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "hasAgentKey": false,
+        "hasTranscriptionKey": false
+      }
+    },
+    {
+      "name": "cursor with whitespace model shows composer-2.5",
+      "fn": "publicSettings",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "cursor",
+          "AGENT_MODEL": "  "
+        }
+      },
+      "output": {
+        "values": {
+          "AGENT_PROVIDER": "cursor",
+          "AGENT_MODEL": "composer-2.5",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "shortcutDefaults": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "hasAgentKey": false,
+        "hasTranscriptionKey": false
+      }
+    },
+    {
+      "name": "cursor with model keeps model",
+      "fn": "publicSettings",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "cursor",
+          "AGENT_MODEL": "gpt-5"
+        }
+      },
+      "output": {
+        "values": {
+          "AGENT_PROVIDER": "cursor",
+          "AGENT_MODEL": "gpt-5",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "shortcutDefaults": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "hasAgentKey": false,
+        "hasTranscriptionKey": false
+      }
+    },
+    {
+      "name": "speech and local map to macos",
+      "fn": "publicSettings",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "Speech"
+        }
+      },
+      "output": {
+        "values": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "macos",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "shortcutDefaults": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "hasAgentKey": false,
+        "hasTranscriptionKey": false
+      }
+    },
+    {
+      "name": "local maps to macos",
+      "fn": "publicSettings",
+      "input": {
+        "env": {
+          "STT_PROVIDER": "local"
+        }
+      },
+      "output": {
+        "values": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "macos",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "shortcutDefaults": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "hasAgentKey": false,
+        "hasTranscriptionKey": false
+      }
+    },
+    {
+      "name": "key flags",
+      "fn": "publicSettings",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": " sk ",
+          "STT_PROVIDER_API_KEY": "  "
+        }
+      },
+      "output": {
+        "values": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "shortcutDefaults": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "hasAgentKey": true,
+        "hasTranscriptionKey": false
+      }
+    },
+    {
+      "name": "invalid values are passed through",
+      "fn": "publicSettings",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "Anthropic",
+          "OVERLAY_OPACITY": "abc"
+        }
+      },
+      "output": {
+        "values": {
+          "AGENT_PROVIDER": "anthropic",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "abc",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "shortcutDefaults": {
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "hasAgentKey": false,
+        "hasTranscriptionKey": false
+      }
+    },
+    {
+      "name": "defaults without secrets",
+      "fn": "saveSettings",
+      "input": {
+        "input": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "env": {},
+        "encryptionAvailable": true,
+        "existingSettingsJson": null
+      },
+      "output": {
+        "settingsJsonText": "{\n  \"AGENT_PROVIDER\": \"openai\",\n  \"AGENT_MODEL\": \"gpt-4.1-mini\",\n  \"OVERLAY_OPACITY\": \"100\",\n  \"MEETING_AUDIO_LANGUAGE\": \"en-US\",\n  \"OUTPUT_LANGUAGE\": \"en-US\",\n  \"AUDIO_SOURCE\": \"system\",\n  \"OVERLAY_DISPLAY\": \"primary\",\n  \"AUTO_LAUNCH\": \"off\",\n  \"STT_PROVIDER\": \"auto\",\n  \"HOTKEY\": \"CommandOrControl+Shift+\\\\\",\n  \"SCREENSHOT_HOTKEY\": \"Alt+Shift+Space\",\n  \"FULL_SCREENSHOT_HOTKEY\": \"Alt+Ctrl+Space\",\n  \"STEALTH_HOTKEY\": \"Alt+Shift+S\",\n  \"OVERLAY_TOGGLE_HOTKEY\": \"CommandOrControl+\\\\\",\n  \"OVERLAY_LEFT_HOTKEY\": \"CommandOrControl+Left\",\n  \"OVERLAY_RIGHT_HOTKEY\": \"CommandOrControl+Right\",\n  \"OVERLAY_UP_HOTKEY\": \"CommandOrControl+Up\",\n  \"OVERLAY_DOWN_HOTKEY\": \"CommandOrControl+Down\",\n  \"OVERLAY_SCROLL_UP_HOTKEY\": \"CommandOrControl+Shift+Up\",\n  \"OVERLAY_SCROLL_DOWN_HOTKEY\": \"CommandOrControl+Shift+Down\",\n  \"OVERLAY_OPACITY_DOWN_HOTKEY\": \"Alt+Shift+-\",\n  \"OVERLAY_OPACITY_UP_HOTKEY\": \"Alt+Shift+=\",\n  \"OVERLAY_RESET_HOTKEY\": \"Alt+Shift+0\",\n  \"SCREEN_ASSIST_HOTKEY\": \"CommandOrControl+Enter\",\n  \"CLEAR_CHAT_HOTKEY\": \"CommandOrControl+R\",\n  \"SETTINGS_HOTKEY\": \"CommandOrControl+,\",\n  \"shortcutVersion\": \"2\"\n}",
+        "env": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "tmpLeft": false
+      }
+    },
+    {
+      "name": "secrets encrypted",
+      "fn": "saveSettings",
+      "input": {
+        "input": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,",
+          "AGENT_API_KEY": "sk-new",
+          "STT_PROVIDER_API_KEY": "gsk-new"
+        },
+        "env": {},
+        "encryptionAvailable": true,
+        "existingSettingsJson": null
+      },
+      "output": {
+        "settingsJsonText": "{\n  \"AGENT_PROVIDER\": \"openai\",\n  \"AGENT_MODEL\": \"gpt-4.1-mini\",\n  \"OVERLAY_OPACITY\": \"100\",\n  \"MEETING_AUDIO_LANGUAGE\": \"en-US\",\n  \"OUTPUT_LANGUAGE\": \"en-US\",\n  \"AUDIO_SOURCE\": \"system\",\n  \"OVERLAY_DISPLAY\": \"primary\",\n  \"AUTO_LAUNCH\": \"off\",\n  \"STT_PROVIDER\": \"auto\",\n  \"HOTKEY\": \"CommandOrControl+Shift+\\\\\",\n  \"SCREENSHOT_HOTKEY\": \"Alt+Shift+Space\",\n  \"FULL_SCREENSHOT_HOTKEY\": \"Alt+Ctrl+Space\",\n  \"STEALTH_HOTKEY\": \"Alt+Shift+S\",\n  \"OVERLAY_TOGGLE_HOTKEY\": \"CommandOrControl+\\\\\",\n  \"OVERLAY_LEFT_HOTKEY\": \"CommandOrControl+Left\",\n  \"OVERLAY_RIGHT_HOTKEY\": \"CommandOrControl+Right\",\n  \"OVERLAY_UP_HOTKEY\": \"CommandOrControl+Up\",\n  \"OVERLAY_DOWN_HOTKEY\": \"CommandOrControl+Down\",\n  \"OVERLAY_SCROLL_UP_HOTKEY\": \"CommandOrControl+Shift+Up\",\n  \"OVERLAY_SCROLL_DOWN_HOTKEY\": \"CommandOrControl+Shift+Down\",\n  \"OVERLAY_OPACITY_DOWN_HOTKEY\": \"Alt+Shift+-\",\n  \"OVERLAY_OPACITY_UP_HOTKEY\": \"Alt+Shift+=\",\n  \"OVERLAY_RESET_HOTKEY\": \"Alt+Shift+0\",\n  \"SCREEN_ASSIST_HOTKEY\": \"CommandOrControl+Enter\",\n  \"CLEAR_CHAT_HOTKEY\": \"CommandOrControl+R\",\n  \"SETTINGS_HOTKEY\": \"CommandOrControl+,\",\n  \"shortcutVersion\": \"2\",\n  \"AGENT_API_KEY\": \"ZW5jOnNrLW5ldw==\",\n  \"STT_PROVIDER_API_KEY\": \"ZW5jOmdzay1uZXc=\"\n}",
+        "env": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,",
+          "AGENT_API_KEY": "sk-new",
+          "STT_PROVIDER_API_KEY": "gsk-new"
+        },
+        "tmpLeft": false
+      }
+    },
+    {
+      "name": "blank input keeps env secret",
+      "fn": "saveSettings",
+      "input": {
+        "input": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "env": {
+          "AGENT_API_KEY": " sk-old "
+        },
+        "encryptionAvailable": true,
+        "existingSettingsJson": null
+      },
+      "output": {
+        "settingsJsonText": "{\n  \"AGENT_PROVIDER\": \"openai\",\n  \"AGENT_MODEL\": \"gpt-4.1-mini\",\n  \"OVERLAY_OPACITY\": \"100\",\n  \"MEETING_AUDIO_LANGUAGE\": \"en-US\",\n  \"OUTPUT_LANGUAGE\": \"en-US\",\n  \"AUDIO_SOURCE\": \"system\",\n  \"OVERLAY_DISPLAY\": \"primary\",\n  \"AUTO_LAUNCH\": \"off\",\n  \"STT_PROVIDER\": \"auto\",\n  \"HOTKEY\": \"CommandOrControl+Shift+\\\\\",\n  \"SCREENSHOT_HOTKEY\": \"Alt+Shift+Space\",\n  \"FULL_SCREENSHOT_HOTKEY\": \"Alt+Ctrl+Space\",\n  \"STEALTH_HOTKEY\": \"Alt+Shift+S\",\n  \"OVERLAY_TOGGLE_HOTKEY\": \"CommandOrControl+\\\\\",\n  \"OVERLAY_LEFT_HOTKEY\": \"CommandOrControl+Left\",\n  \"OVERLAY_RIGHT_HOTKEY\": \"CommandOrControl+Right\",\n  \"OVERLAY_UP_HOTKEY\": \"CommandOrControl+Up\",\n  \"OVERLAY_DOWN_HOTKEY\": \"CommandOrControl+Down\",\n  \"OVERLAY_SCROLL_UP_HOTKEY\": \"CommandOrControl+Shift+Up\",\n  \"OVERLAY_SCROLL_DOWN_HOTKEY\": \"CommandOrControl+Shift+Down\",\n  \"OVERLAY_OPACITY_DOWN_HOTKEY\": \"Alt+Shift+-\",\n  \"OVERLAY_OPACITY_UP_HOTKEY\": \"Alt+Shift+=\",\n  \"OVERLAY_RESET_HOTKEY\": \"Alt+Shift+0\",\n  \"SCREEN_ASSIST_HOTKEY\": \"CommandOrControl+Enter\",\n  \"CLEAR_CHAT_HOTKEY\": \"CommandOrControl+R\",\n  \"SETTINGS_HOTKEY\": \"CommandOrControl+,\",\n  \"shortcutVersion\": \"2\",\n  \"AGENT_API_KEY\": \"ZW5jOnNrLW9sZA==\"\n}",
+        "env": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,",
+          "AGENT_API_KEY": " sk-old "
+        },
+        "tmpLeft": false
+      }
+    },
+    {
+      "name": "encryption unavailable with secret",
+      "fn": "saveSettings",
+      "input": {
+        "input": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,",
+          "AGENT_API_KEY": "sk"
+        },
+        "env": {},
+        "encryptionAvailable": false,
+        "existingSettingsJson": null
+      },
+      "error": "macOS credential encryption is unavailable. Settings were not saved."
+    },
+    {
+      "name": "encryption unavailable without secret is fine",
+      "fn": "saveSettings",
+      "input": {
+        "input": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "env": {},
+        "encryptionAvailable": false,
+        "existingSettingsJson": null
+      },
+      "output": {
+        "settingsJsonText": "{\n  \"AGENT_PROVIDER\": \"openai\",\n  \"AGENT_MODEL\": \"gpt-4.1-mini\",\n  \"OVERLAY_OPACITY\": \"100\",\n  \"MEETING_AUDIO_LANGUAGE\": \"en-US\",\n  \"OUTPUT_LANGUAGE\": \"en-US\",\n  \"AUDIO_SOURCE\": \"system\",\n  \"OVERLAY_DISPLAY\": \"primary\",\n  \"AUTO_LAUNCH\": \"off\",\n  \"STT_PROVIDER\": \"auto\",\n  \"HOTKEY\": \"CommandOrControl+Shift+\\\\\",\n  \"SCREENSHOT_HOTKEY\": \"Alt+Shift+Space\",\n  \"FULL_SCREENSHOT_HOTKEY\": \"Alt+Ctrl+Space\",\n  \"STEALTH_HOTKEY\": \"Alt+Shift+S\",\n  \"OVERLAY_TOGGLE_HOTKEY\": \"CommandOrControl+\\\\\",\n  \"OVERLAY_LEFT_HOTKEY\": \"CommandOrControl+Left\",\n  \"OVERLAY_RIGHT_HOTKEY\": \"CommandOrControl+Right\",\n  \"OVERLAY_UP_HOTKEY\": \"CommandOrControl+Up\",\n  \"OVERLAY_DOWN_HOTKEY\": \"CommandOrControl+Down\",\n  \"OVERLAY_SCROLL_UP_HOTKEY\": \"CommandOrControl+Shift+Up\",\n  \"OVERLAY_SCROLL_DOWN_HOTKEY\": \"CommandOrControl+Shift+Down\",\n  \"OVERLAY_OPACITY_DOWN_HOTKEY\": \"Alt+Shift+-\",\n  \"OVERLAY_OPACITY_UP_HOTKEY\": \"Alt+Shift+=\",\n  \"OVERLAY_RESET_HOTKEY\": \"Alt+Shift+0\",\n  \"SCREEN_ASSIST_HOTKEY\": \"CommandOrControl+Enter\",\n  \"CLEAR_CHAT_HOTKEY\": \"CommandOrControl+R\",\n  \"SETTINGS_HOTKEY\": \"CommandOrControl+,\",\n  \"shortcutVersion\": \"2\"\n}",
+        "env": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4.1-mini",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "tmpLeft": false
+      }
+    },
+    {
+      "name": "existing file fully replaced",
+      "fn": "saveSettings",
+      "input": {
+        "input": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4o",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "env": {},
+        "encryptionAvailable": true,
+        "existingSettingsJson": {
+          "AGENT_MODEL": "old",
+          "EXTRA": "gone"
+        }
+      },
+      "output": {
+        "settingsJsonText": "{\n  \"AGENT_PROVIDER\": \"openai\",\n  \"AGENT_MODEL\": \"gpt-4o\",\n  \"OVERLAY_OPACITY\": \"100\",\n  \"MEETING_AUDIO_LANGUAGE\": \"en-US\",\n  \"OUTPUT_LANGUAGE\": \"en-US\",\n  \"AUDIO_SOURCE\": \"system\",\n  \"OVERLAY_DISPLAY\": \"primary\",\n  \"AUTO_LAUNCH\": \"off\",\n  \"STT_PROVIDER\": \"auto\",\n  \"HOTKEY\": \"CommandOrControl+Shift+\\\\\",\n  \"SCREENSHOT_HOTKEY\": \"Alt+Shift+Space\",\n  \"FULL_SCREENSHOT_HOTKEY\": \"Alt+Ctrl+Space\",\n  \"STEALTH_HOTKEY\": \"Alt+Shift+S\",\n  \"OVERLAY_TOGGLE_HOTKEY\": \"CommandOrControl+\\\\\",\n  \"OVERLAY_LEFT_HOTKEY\": \"CommandOrControl+Left\",\n  \"OVERLAY_RIGHT_HOTKEY\": \"CommandOrControl+Right\",\n  \"OVERLAY_UP_HOTKEY\": \"CommandOrControl+Up\",\n  \"OVERLAY_DOWN_HOTKEY\": \"CommandOrControl+Down\",\n  \"OVERLAY_SCROLL_UP_HOTKEY\": \"CommandOrControl+Shift+Up\",\n  \"OVERLAY_SCROLL_DOWN_HOTKEY\": \"CommandOrControl+Shift+Down\",\n  \"OVERLAY_OPACITY_DOWN_HOTKEY\": \"Alt+Shift+-\",\n  \"OVERLAY_OPACITY_UP_HOTKEY\": \"Alt+Shift+=\",\n  \"OVERLAY_RESET_HOTKEY\": \"Alt+Shift+0\",\n  \"SCREEN_ASSIST_HOTKEY\": \"CommandOrControl+Enter\",\n  \"CLEAR_CHAT_HOTKEY\": \"CommandOrControl+R\",\n  \"SETTINGS_HOTKEY\": \"CommandOrControl+,\",\n  \"shortcutVersion\": \"2\"\n}",
+        "env": {
+          "AGENT_PROVIDER": "openai",
+          "AGENT_MODEL": "gpt-4o",
+          "OVERLAY_OPACITY": "100",
+          "MEETING_AUDIO_LANGUAGE": "en-US",
+          "OUTPUT_LANGUAGE": "en-US",
+          "AUDIO_SOURCE": "system",
+          "OVERLAY_DISPLAY": "primary",
+          "AUTO_LAUNCH": "off",
+          "STT_PROVIDER": "auto",
+          "HOTKEY": "CommandOrControl+Shift+\\",
+          "SCREENSHOT_HOTKEY": "Alt+Shift+Space",
+          "FULL_SCREENSHOT_HOTKEY": "Alt+Ctrl+Space",
+          "STEALTH_HOTKEY": "Alt+Shift+S",
+          "OVERLAY_TOGGLE_HOTKEY": "CommandOrControl+\\",
+          "OVERLAY_LEFT_HOTKEY": "CommandOrControl+Left",
+          "OVERLAY_RIGHT_HOTKEY": "CommandOrControl+Right",
+          "OVERLAY_UP_HOTKEY": "CommandOrControl+Up",
+          "OVERLAY_DOWN_HOTKEY": "CommandOrControl+Down",
+          "OVERLAY_SCROLL_UP_HOTKEY": "CommandOrControl+Shift+Up",
+          "OVERLAY_SCROLL_DOWN_HOTKEY": "CommandOrControl+Shift+Down",
+          "OVERLAY_OPACITY_DOWN_HOTKEY": "Alt+Shift+-",
+          "OVERLAY_OPACITY_UP_HOTKEY": "Alt+Shift+=",
+          "OVERLAY_RESET_HOTKEY": "Alt+Shift+0",
+          "SCREEN_ASSIST_HOTKEY": "CommandOrControl+Enter",
+          "CLEAR_CHAT_HOTKEY": "CommandOrControl+R",
+          "SETTINGS_HOTKEY": "CommandOrControl+,"
+        },
+        "tmpLeft": false
+      }
+    }
+  ]
+}

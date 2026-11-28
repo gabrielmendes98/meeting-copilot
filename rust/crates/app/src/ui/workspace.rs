@@ -89,6 +89,7 @@ pub struct SettingsForm {
 
 pub struct WorkspaceView {
     pub store: Entity<Store>,
+    pub focus: FocusHandle,
     pub view: WeakEntity<WorkspaceView>,
     pub question: Entity<TextareaState>,
     pub mode_select: SelectBox,
@@ -147,6 +148,24 @@ impl WorkspaceView {
                 Store::dispatch(&this.store, Action::ChooseMode(id), cx);
             }
         }));
+        // History search updates as you type, 160 ms after the last key (`workflows.js`).
+        subs.push(cx.subscribe_in(&page_state.history_search, window, |this, input, event: &InputEvent, _, cx| {
+            if !matches!(event, InputEvent::Change) {
+                return;
+            }
+            this.page_state.search_generation += 1;
+            let generation = this.page_state.search_generation;
+            let query = input.read(cx).value().to_string();
+            let store = this.store.clone();
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(std::time::Duration::from_millis(160)).await;
+                let current = this.update(cx, |v, _| v.page_state.search_generation).unwrap_or(0);
+                if current == generation {
+                    cx.update(|cx| Store::dispatch(&store, Action::SearchMeetings(query), cx));
+                }
+            })
+            .detach();
+        }));
         let provider = settings.provider.clone();
         subs.push(cx.subscribe_in(&provider, window, |this, select, _: &gpui_kit::component::select::SelectEvent<Vec<Opt>>, window, cx| {
             let provider = fields::select_value(select, cx);
@@ -159,7 +178,9 @@ impl WorkspaceView {
         for select in [&settings.model, &settings.stt_provider] {
             subs.push(cx.subscribe_in(select, window, |_, _, _: &gpui_kit::component::select::SelectEvent<Vec<Opt>>, _, cx| cx.notify()));
         }
-        Self { store, view: cx.entity().downgrade(), question, mode_select, settings, page_state, main_scroll: ScrollHandle::new(), _subscriptions: subs }
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        Self { store, focus, view: cx.entity().downgrade(), question, mode_select, settings, page_state, main_scroll: ScrollHandle::new(), _subscriptions: subs }
     }
 
     fn build_settings(state: &AppState, window: &mut Window, cx: &mut App) -> SettingsForm {
@@ -812,6 +833,16 @@ impl WorkspaceView {
                             .child(kit::field("Meeting audio language", fields::select_el(&f.meeting_language)))
                             .child(kit::field("AI output language", fields::select_el(&f.output_language))),
                     )
+                    .child(
+                        div()
+                            .mt(px(12.))
+                            .flex()
+                            .items_center()
+                            .gap(px(10.))
+                            .child(kit::secondary_button("check-permissions", "Check Windows permissions", None, false, self.act(Action::CheckPermissions)))
+                            .when(state.microphone_denied, |d| d.child(kit::text_button("allow-microphone", "Allow microphone", None, false, self.act(Action::OpenMicrophoneSettings)))),
+                    )
+                    .when_some(state.permission_status.clone(), |d, text| d.child(div().mt(px(10.)).text_size(px(11.)).text_color(t::muted()).child(text)))
                     .when(stt != "macos", |d| {
                         d.child(
                             kit::field("Transcription API key", fields::input_el(&f.stt_key)).mt(px(17.)).child(kit::small_hint(if state.has_stt_key {
@@ -914,7 +945,11 @@ pub fn mode_options(state: &AppState) -> Vec<Opt> {
 
 impl Render for WorkspaceView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let _ = window;
+        // Keep keyboard input routed through the root when no control has focus, so the
+        // in-window shortcuts work (`attachLocalShortcuts`).
+        if window.focused(cx).is_none() {
+            window.focus(&self.focus, cx);
+        }
         let state = self.store.read(cx).state.clone();
         let page: Div = match state.page {
             Page::Meeting => self.meeting_page(&state, cx),
@@ -930,6 +965,13 @@ impl Render for WorkspaceView {
             .relative()
             .flex()
             .flex_row()
+            .track_focus(&self.focus)
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                // `attachLocalShortcuts` ran on `before-input-event`, ahead of the page.
+                if crate::shortcuts::handle_local(&this.store, &event.keystroke, cx) {
+                    cx.stop_propagation();
+                }
+            }))
             .bg(t::surface())
             .text_color(t::ink())
             .font_family(t::FONT)

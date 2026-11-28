@@ -50,7 +50,9 @@ pub enum Action {
     // Modes.
     ChooseMode(String),
     CycleMode,
-    SaveMode { id: Option<String>, title: String, instructions: String },
+    /// `references`: `None` keeps the list, `Some(None)` uses every document,
+    /// `Some(Some(ids))` limits the mode to those documents.
+    SaveMode { id: Option<String>, title: String, instructions: String, references: Option<Option<Vec<String>>> },
     DeleteMode(String),
     // Clipboard and notices.
     CopyReply,
@@ -71,6 +73,9 @@ pub enum Action {
     AddContext,
     RemoveContext(String),
     SaveContextText(String),
+    // Permissions (`app-permissions`, `app-request-microphone`).
+    CheckPermissions,
+    OpenMicrophoneSettings,
     Quit,
 }
 
@@ -121,6 +126,19 @@ impl Store {
 
     pub fn dispatch(this: &Entity<Store>, action: Action, cx: &mut App) {
         this.update(cx, |store, cx| store.handle(action, cx));
+    }
+
+    /// Adds files to the context library without the file dialog (automation, drops).
+    pub fn dispatch_paths(this: &Entity<Store>, paths: Vec<std::path::PathBuf>, cx: &mut App) {
+        this.update(cx, |store, cx| {
+            if let Some(s) = store.services.as_mut() {
+                if let Err(e) = s.context.add_paths(&paths) {
+                    store.notify_user(e, true, cx);
+                }
+            }
+            store.refresh_from_services();
+            cx.notify();
+        });
     }
 
     fn svc(&mut self) -> &mut Services {
@@ -202,6 +220,13 @@ impl Store {
         }
     }
 
+    /// Called from the poll loop: everyday Ctrl shortcuts are live while the overlay is
+    /// visible or one of our windows is in front (`attachLocalShortcuts` equivalent).
+    pub fn update_contextual_hotkeys(&mut self, our_window_in_front: bool) {
+        let want = self.state.overlay_visible || our_window_in_front;
+        self.sync_contextual_hotkeys(want);
+    }
+
     fn listening_hint(&self) -> String {
         let key = self.services.as_ref().map(|s| s.shortcut("HOTKEY")).unwrap_or_default();
         if key.is_empty() { "End the session from Meeting Copilot.".into() } else { format!("Press {} to end the session.", crate::ui::kit::shortcut_chip(&key)) }
@@ -254,6 +279,25 @@ impl Store {
                 cx.emit(StoreEvent::ResetOverlay);
             }
             Action::Quit => cx.emit(StoreEvent::Quit),
+            Action::CheckPermissions => {
+                use copilot_platform::permissions::{microphone_status, PermissionStatus};
+                let status = microphone_status();
+                let label = match status {
+                    PermissionStatus::Granted => "Allowed",
+                    PermissionStatus::Denied => "Access denied · enable in Windows Settings",
+                    PermissionStatus::Restricted => "Restricted by Windows",
+                    PermissionStatus::NotDetermined => "Permission needed",
+                    _ => "Could not verify access",
+                };
+                self.state.microphone_denied = !matches!(status, PermissionStatus::Granted);
+                self.state.permission_status = Some(format!("System audio: Allowed · Screen capture: Allowed · Microphone: {label}"));
+            }
+            Action::OpenMicrophoneSettings => {
+                use copilot_platform::permissions::{open_privacy_settings, PermissionKind};
+                if let Err(e) = open_privacy_settings(PermissionKind::Microphone) {
+                    self.notify_user(e, true, cx);
+                }
+            }
             Action::Notify { text, error } => self.notify_user(text, error, cx),
             Action::CopyText(text) => {
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
@@ -317,8 +361,14 @@ impl Store {
             Action::Screenshot => self.run_screenshot(false, cx),
             Action::FullScreenshot => self.run_screenshot(true, cx),
             Action::ToggleStealth => self.toggle_stealth(cx),
-            Action::SaveMode { id, title, instructions } => {
-                let result = self.svc().modes.save(id.as_deref(), &title, &instructions, copilot_core::modes::ModeReferences::Keep);
+            Action::SaveMode { id, title, instructions, references } => {
+                use copilot_core::modes::ModeReferences;
+                let refs = match references {
+                    None => ModeReferences::Keep,
+                    Some(None) => ModeReferences::Clear,
+                    Some(Some(ids)) => ModeReferences::Set(ids),
+                };
+                let result = self.svc().modes.save(id.as_deref(), &title, &instructions, refs);
                 self.after_mode_change(result, cx);
             }
             Action::DeleteMode(id) => {
@@ -1091,10 +1141,13 @@ impl Store {
     }
 
     /// Windows: everyday Ctrl combinations are global only while the overlay shows.
-    fn sync_contextual_hotkeys(&mut self, visible: bool) {
+    pub fn sync_contextual_hotkeys(&mut self, visible: bool) {
         let Some(s) = self.services.as_mut() else { return };
         if s.contextual_registered == visible {
             return;
+        }
+        if std::env::var("COPILOT_DEBUG").is_ok() {
+            eprintln!("contextual hotkeys -> {visible} ({:?})", s.contextual);
         }
         let env = s.env.clone();
         let contextual = s.contextual.clone();

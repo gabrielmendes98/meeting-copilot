@@ -23,6 +23,10 @@ pub struct PageState {
     pub mode_instructions: Entity<TextareaState>,
     pub previewing_mode: Option<String>,
     pub editing_mode: Option<Option<String>>,
+    /// "Use all documents in the context library".
+    pub mode_all_refs: bool,
+    pub mode_refs: Vec<String>,
+    pub search_generation: u64,
 }
 
 impl PageState {
@@ -40,6 +44,9 @@ impl PageState {
             mode_instructions: fields::new_textarea("", "", window, cx),
             previewing_mode: None,
             editing_mode: None,
+            mode_all_refs: true,
+            mode_refs: Vec::new(),
+            search_generation: 0,
         }
     }
 }
@@ -239,6 +246,20 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
                     .child(kit::text_button("export-meeting", "Export Markdown", None, false, act(&store, Action::ExportMeeting { id: id.clone(), copy: false })))
                     .child(kit::text_button("copy-meeting", "Copy Markdown", None, false, act(&store, Action::ExportMeeting { id: id.clone(), copy: true })))
                     .child(kit::text_button("copy-meeting-transcript", "Copy transcript", None, false, act(&store, Action::CopyText(ps.meeting_transcript.clone()))))
+                    .child(kit::text_button("ask-this-meeting", "Ask about this meeting", None, state.busy, {
+                        let s = store.clone();
+                        let id = id.clone();
+                        let input = ps.history_question.clone();
+                        Box::new(move |_, window, cx| {
+                            let question = input.read(cx).value().to_string();
+                            if question.trim().is_empty() {
+                                input.update(cx, |i, cx| i.focus(window, cx));
+                                Store::dispatch(&s, Action::Notify { text: "Enter a question about this meeting first.".into(), error: true }, cx);
+                                return;
+                            }
+                            Store::dispatch(&s, Action::AskHistory { id: Some(id.clone()), question, query: String::new() }, cx)
+                        })
+                    }))
                     .child(kit::text_button("delete-meeting", "Delete", None, state.busy, act(&store, Action::DeleteMeeting(id.clone())))),
             )
             .child(kit::h2("Transcript").mt(px(18.)))
@@ -458,6 +479,9 @@ pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<W
                                     v.page_state.mode_name.update(cx, |i, cx| i.set_value(title, window, cx));
                                     v.page_state.mode_instructions.update(cx, |i, cx| i.set_value(mode.instructions.clone(), window, cx));
                                     v.page_state.editing_mode = Some(if mode.built_in { None } else { Some(mode.id.clone()) });
+                                    // New template copies start with no selected documents.
+                                    v.page_state.mode_all_refs = !mode.built_in && mode.reference_ids.is_none();
+                                    v.page_state.mode_refs = if mode.built_in { Vec::new() } else { mode.reference_ids.clone().unwrap_or_default() };
                                     cx.notify();
                                 })
                             })
@@ -473,6 +497,7 @@ pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<W
                 let e3 = entity.clone();
                 d.child(kit::field("Mode name", fields::input_el(&ps.mode_name)).mb(px(17.)))
                     .child(kit::field("Meeting context", fields::textarea_el(&ps.mode_instructions, 190.)).mb(px(17.)))
+                    .child(references_fieldset(state, ps, &store, &entity))
                     .child(
                         div()
                             .flex()
@@ -482,10 +507,16 @@ pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<W
                             .border_color(t::line())
                             .child(kit::secondary_button("mode-save", "Save and activate", None, state.busy, {
                                 let editing_id = editing_id.clone();
+                                let e_refs = entity.clone();
                                 Box::new(move |_, _, cx| {
                                     let title = name.read(cx).value().to_string();
                                     let body = instructions.read(cx).value().to_string();
-                                    Store::dispatch(&s, Action::SaveMode { id: editing_id.clone(), title, instructions: body }, cx);
+                                    let (all, refs) = {
+                                        let ps = &e_refs.read(cx).page_state;
+                                        (ps.mode_all_refs, ps.mode_refs.clone())
+                                    };
+                                    let references = Some(if all { None } else { Some(refs) });
+                                    Store::dispatch(&s, Action::SaveMode { id: editing_id.clone(), title, instructions: body, references }, cx);
                                     e2.update(cx, |v, cx| {
                                         v.page_state.editing_mode = None;
                                         cx.notify()
@@ -528,6 +559,8 @@ pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<W
                                     v.page_state.mode_name.update(cx, |i, cx| i.set_value("", window, cx));
                                     v.page_state.mode_instructions.update(cx, |i, cx| i.set_value("", window, cx));
                                     v.page_state.editing_mode = Some(None);
+                                    v.page_state.mode_all_refs = true;
+                                    v.page_state.mode_refs.clear();
                                     cx.notify();
                                 })
                             })
@@ -552,4 +585,99 @@ pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<W
                         ),
                 ),
         )
+}
+
+/// The mode editor's "Files" fieldset (`#mode-references`).
+fn references_fieldset(state: &AppState, ps: &PageState, store: &Entity<Store>, entity: &Entity<WorkspaceView>) -> Div {
+    let all = ps.mode_all_refs;
+    let files: Vec<AnyElement> = state
+        .context_files
+        .iter()
+        .filter(|f| f.available)
+        .map(|f| {
+            let id = f.id.clone();
+            let selected = ps.mode_refs.contains(&f.id);
+            let e = entity.clone();
+            div()
+                .id(SharedString::from(format!("mode-ref-{}", f.id)))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .py(px(4.))
+                .text_size(px(12.))
+                .text_color(t::inline_check())
+                .cursor_pointer()
+                .on_click(move |_, _, cx| {
+                    e.update(cx, |v, cx| {
+                        let refs = &mut v.page_state.mode_refs;
+                        if let Some(i) = refs.iter().position(|r| r == &id) {
+                            refs.remove(i);
+                        } else {
+                            refs.push(id.clone());
+                        }
+                        cx.notify();
+                    })
+                })
+                .child(kit::checkbox_square(selected, 13.))
+                .child(f.name.clone())
+                .into_any_element()
+        })
+        .collect();
+    let e_all = entity.clone();
+    div()
+        .pt(px(12.))
+        .child(div().text_size(px(14.)).font_weight(FontWeight(550.)).child("Files"))
+        .child(div().mt(px(6.)).mb(px(14.)).text_size(px(11.)).line_height(relative(1.7)).text_color(t::muted()).child("PDF, Word, PowerPoint, text, Markdown, and code · Up to 20 MB each."))
+        .child(
+            div()
+                .id("mode-add-files")
+                .w_full()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(7.))
+                .border_1()
+                .border_dashed()
+                .border_color(rgb(0x615347))
+                .rounded(px(10.))
+                .bg(rgb(0x302b27))
+                .text_color(rgb(0xd7c9bd))
+                .p(px(22.))
+                .mb(px(18.))
+                .cursor_pointer()
+                .hover(|s| s.bg(rgb(0x3b322b)))
+                .on_click({
+                    let s = store.clone();
+                    move |_, _, cx| Store::dispatch(&s, Action::AddContext, cx)
+                })
+                .child(div().text_size(px(25.)).text_color(rgb(0xa28f7e)).child("＋"))
+                .child(div().text_size(px(12.)).font_weight(FontWeight::MEDIUM).child("Add reference files"))
+                .child(div().text_size(px(11.)).text_color(rgb(0x9e8f83)).child("Click to browse files for this mode.")),
+        )
+        .child(
+            div()
+                .id("mode-all-references")
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .mb(px(13.))
+                .text_size(px(12.))
+                .text_color(t::inline_check())
+                .cursor_pointer()
+                .on_click(move |_, _, cx| {
+                    e_all.update(cx, |v, cx| {
+                        v.page_state.mode_all_refs = !v.page_state.mode_all_refs;
+                        cx.notify();
+                    })
+                })
+                .child(kit::checkbox_square(all, 13.))
+                .child("Use all documents in the context library"),
+        )
+        .when(!all, |d| {
+            d.child(if files.is_empty() {
+                div().text_size(px(11.)).text_color(t::muted()).child("No ready documents yet. Add reference files above.").into_any_element()
+            } else {
+                div().flex().flex_col().children(files).into_any_element()
+            })
+        })
 }

@@ -131,6 +131,8 @@ pub fn base_state() -> AppState {
         context_text: String::new(),
         meetings: vec![],
         notice: None,
+        permission_status: None,
+        microphone_denied: false,
         clock_override: None,
     }
 }
