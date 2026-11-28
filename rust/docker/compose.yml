@@ -1,0 +1,17 @@
+# Local OpenAI/Groq mock for Meeting Copilot. From the repository root:
+#   docker compose -f rust/docker/compose.yml up -d --build
+#   docker compose -f rust/docker/compose.yml down
+name: copilot-mock
+
+services:
+  mock:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: copilot-mock:dev
+    ports:
+      - "8787:8787"
+    environment:
+      PORT: "8787"
+      MOCK_DELAY_MS: ${MOCK_DELAY_MS:-25}
+    restart: unless-stopped

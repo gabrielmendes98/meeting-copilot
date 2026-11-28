@@ -1,0 +1,24 @@
+[package]
+name = "copilot-mock"
+version.workspace = true
+edition.workspace = true
+description = "Local mock of the OpenAI and Groq HTTP APIs used by Meeting Copilot tests"
+
+[lib]
+name = "copilot_mock"
+path = "src/lib.rs"
+
+[[bin]]
+name = "copilot-mock"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { workspace = true, features = ["signal"] }
+serde.workspace = true
+serde_json.workspace = true
+futures-util.workspace = true
+
+[dev-dependencies]
+# Declared directly (not inherited) so the tests do not pull in a TLS stack.
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "multipart"] }

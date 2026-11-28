@@ -1,0 +1,1325 @@
+//! The controller: the Rust form of the flows in `src/main.ts`. Views send `Action`s;
+//! the store updates `AppState`, runs services on the tokio runtime and emits
+//! `StoreEvent`s for windows and views.
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use copilot_ai::live::{LiveEvent, LiveSession};
+use copilot_ai::request::{self, AskInput, ChatTurn};
+use copilot_core::{AudioSource, Env};
+use gpui_kit::*;
+use tokio_util::sync::CancellationToken;
+
+use crate::model::{AppState, ContextFile, MeetingItem, ModeInfo, OverlayState, Page, Status, Turn};
+use crate::services::Services;
+use crate::windows::AppWindows;
+use crate::{shortcuts, win};
+
+#[derive(Clone, Debug)]
+pub enum Action {
+    // Session (`toggleCapture`, `stopListening`, `endPausedSession`).
+    Capture,
+    Pause,
+    EndSession,
+    /// HOTKEY: `endOrStartSession`.
+    SessionHotkey,
+    /// Overlay "Listen / Pause audio / Resume audio" (`overlay-action` "audio").
+    OverlayAudio,
+    // Chat (`runChat`, `cancelChat`, `clearChatContext`, `improveSolution`).
+    Chat { question: String, screen: bool, smart: bool },
+    CancelChat,
+    NewChat,
+    NewChatShortcut,
+    AskShortcut,
+    ImproveSolution,
+    SetScreenContext(bool),
+    // Screenshots.
+    Screenshot,
+    FullScreenshot,
+    // Windows.
+    OpenWorkspace,
+    OpenPage(Page),
+    ToggleOverlay,
+    DismissOverlay,
+    MoveOverlay(i32, i32),
+    ScrollOverlay(f32),
+    OverlayOpacity(f32),
+    ResetOverlay,
+    ToggleStealth,
+    ToggleScreenShareProtection,
+    // Modes.
+    ChooseMode(String),
+    CycleMode,
+    SaveMode { id: Option<String>, title: String, instructions: String },
+    DeleteMode(String),
+    // Clipboard and notices.
+    CopyReply,
+    CopyTranscript,
+    CopyText(String),
+    Notify { text: String, error: bool },
+    // Settings.
+    SaveSettings(Vec<(String, String)>),
+    // History (`app-history-*`).
+    SearchMeetings(String),
+    OpenMeeting(String),
+    SaveMeeting { id: String, title: String, notes: String },
+    GenerateNotes(String),
+    ExportMeeting { id: String, copy: bool },
+    DeleteMeeting(String),
+    AskHistory { id: Option<String>, question: String, query: String },
+    // Context library (`app-context-*`).
+    AddContext,
+    RemoveContext(String),
+    SaveContextText(String),
+    Quit,
+}
+
+#[derive(Clone, Debug)]
+pub enum StoreEvent {
+    ChatDone { question: String, ok: bool },
+    NewChat,
+    FocusComposer,
+    AskShortcut,
+    ScrollOverlay(f32),
+    OpenPage(Page),
+    OverlayVisibility(bool),
+    WorkspaceRequested,
+    MoveOverlay(i32, i32),
+    ResetOverlay,
+    StealthChanged(bool),
+    ProtectionChanged(bool),
+    SettingsSaved,
+    MeetingOpened { id: String, title: String, notes: String, transcript: String },
+    MeetingClosed,
+    HistoryAnswer(String),
+    ContextTextSaved(String),
+    Quit,
+}
+
+pub struct Store {
+    pub state: AppState,
+    pub services: Option<Services>,
+    pub overlay_suppressed: bool,
+    pub stealth_transition: bool,
+}
+
+impl EventEmitter<StoreEvent> for Store {}
+
+const LISTENING_START_TIMEOUT: Duration = Duration::from_secs(20);
+
+impl Store {
+    pub fn new(state: AppState) -> Self {
+        Self { state, services: None, overlay_suppressed: false, stealth_transition: false }
+    }
+
+    pub fn with_services(state: AppState, services: Services) -> Self {
+        let mut store = Self::new(state);
+        store.services = Some(services);
+        store.refresh_from_services();
+        store
+    }
+
+    pub fn dispatch(this: &Entity<Store>, action: Action, cx: &mut App) {
+        this.update(cx, |store, cx| store.handle(action, cx));
+    }
+
+    fn svc(&mut self) -> &mut Services {
+        self.services.as_mut().expect("services")
+    }
+
+    // ---------- state publishing ----------
+
+    /// Rebuild the state that mirrors services (`appState()`).
+    pub fn refresh_from_services(&mut self) {
+        let Some(s) = self.services.as_ref() else { return };
+        let public = copilot_core::settings::public_settings(&s.env);
+        self.state.settings = public.values.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        self.state.shortcut_defaults = public.shortcut_defaults.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        self.state.has_agent_key = public.has_agent_key;
+        self.state.has_stt_key = public.has_transcription_key;
+        self.state.configuration_error = s.configuration_error();
+        self.state.live = copilot_core::config::read_transcription_config(&s.env).map(|c| c.mode != copilot_core::config::TranscriptionMode::Clip).unwrap_or(true);
+        self.state.stealth_available = s.stealth_registered;
+        let list = s.modes.list();
+        self.state.selected_mode = list.selected.clone();
+        self.state.modes = list
+            .modes
+            .iter()
+            .map(|m| ModeInfo {
+                id: m.mode.id.clone(),
+                title: m.mode.title.clone(),
+                group: m.mode.group.clone(),
+                description: m.mode.description.clone(),
+                instructions: m.mode.instructions.clone(),
+                built_in: m.built_in,
+                reference_ids: m.mode.reference_ids.clone(),
+            })
+            .collect();
+        self.state.context_files = s
+            .context
+            .list()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|f| ContextFile { id: f.id, name: f.name, size: f.size, added_at: f.added_at, available: f.available, error: f.error })
+            .collect();
+        self.state.context_text = s.context.text().unwrap_or_default();
+    }
+
+    fn listening(&self) -> bool {
+        self.services.as_ref().is_some_and(|s| s.live.as_ref().is_some_and(|l| l.active()))
+    }
+
+    pub fn notify_user(&mut self, text: impl Into<String>, error: bool, cx: &mut Context<Self>) {
+        self.state.notice = Some(crate::model::Notice { text: text.into(), error, at: Instant::now() });
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(9100)).await;
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
+    }
+
+    /// `sendState` in `src/main.ts:122`.
+    pub fn send_state(&mut self, status: Status, text: impl Into<String>, label: Option<&str>, cx: &mut Context<Self>) {
+        let text = text.into();
+        if status == Status::Answer {
+            self.state.latest_reply = text.clone();
+        }
+        self.state.overlay = OverlayState { status, text, label: label.map(Into::into) };
+        if status == Status::Hidden {
+            self.set_overlay_visible(false, cx);
+        } else if !self.overlay_suppressed {
+            self.set_overlay_visible(true, cx);
+        }
+        cx.notify();
+    }
+
+    fn set_overlay_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
+        if self.state.overlay_visible != visible {
+            self.state.overlay_visible = visible;
+            cx.emit(StoreEvent::OverlayVisibility(visible));
+            self.sync_contextual_hotkeys(visible);
+        }
+    }
+
+    fn listening_hint(&self) -> String {
+        let key = self.services.as_ref().map(|s| s.shortcut("HOTKEY")).unwrap_or_default();
+        if key.is_empty() { "End the session from Meeting Copilot.".into() } else { format!("Press {} to end the session.", crate::ui::kit::shortcut_chip(&key)) }
+    }
+
+    // ---------- actions ----------
+
+    fn handle(&mut self, action: Action, cx: &mut Context<Self>) {
+        let has_services = self.services.is_some();
+        match action {
+            Action::SetScreenContext(on) => self.state.use_screen_context = on,
+            Action::ToggleScreenShareProtection => {
+                self.state.screen_share_protection = !self.state.screen_share_protection;
+                self.apply_protection(cx);
+            }
+            Action::OpenPage(page) => {
+                if self.state.stealth {
+                    return;
+                }
+                self.state.page = page;
+                if page == Page::History && has_services {
+                    self.search_meetings(String::new(), cx);
+                }
+                cx.emit(StoreEvent::OpenPage(page));
+            }
+            Action::OpenWorkspace => {
+                if !self.state.stealth {
+                    cx.emit(StoreEvent::WorkspaceRequested)
+                }
+            }
+            Action::ChooseMode(id) => self.choose_mode(id, cx),
+            Action::CycleMode => {
+                if let Some(pos) = self.state.modes.iter().position(|m| m.id == self.state.selected_mode) {
+                    let next = self.state.modes[(pos + 1) % self.state.modes.len()].id.clone();
+                    self.choose_mode(next, cx);
+                }
+            }
+            Action::DismissOverlay => {
+                self.overlay_suppressed = true;
+                self.set_overlay_visible(false, cx);
+            }
+            Action::ToggleOverlay => self.toggle_overlay(cx),
+            Action::MoveOverlay(dx, dy) => cx.emit(StoreEvent::MoveOverlay(dx, dy)),
+            Action::ScrollOverlay(d) => cx.emit(StoreEvent::ScrollOverlay(d)),
+            Action::OverlayOpacity(delta) => {
+                self.state.overlay_opacity = (((self.state.overlay_opacity + delta) * 100.).round() / 100.).clamp(0.3, 1.0);
+            }
+            Action::ResetOverlay => {
+                self.state.overlay_opacity = self.default_opacity();
+                cx.emit(StoreEvent::ResetOverlay);
+            }
+            Action::Quit => cx.emit(StoreEvent::Quit),
+            Action::Notify { text, error } => self.notify_user(text, error, cx),
+            Action::CopyText(text) => {
+                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                self.notify_user("Transcript copied.", false, cx);
+            }
+            Action::CopyReply => {
+                cx.write_to_clipboard(ClipboardItem::new_string(self.state.latest_reply.clone()));
+                self.notify_user("Response copied.", false, cx);
+            }
+            Action::CopyTranscript => {
+                cx.write_to_clipboard(ClipboardItem::new_string(self.state.transcript.clone()));
+                self.notify_user("Transcript copied.", false, cx);
+            }
+            _ if !has_services => self.notify_user("This action is not available in preview mode.", true, cx),
+            Action::Capture => self.toggle_capture(cx),
+            Action::Pause => self.stop_listening(true, cx),
+            Action::EndSession => {
+                if self.listening() {
+                    self.stop_listening(false, cx)
+                } else {
+                    self.end_paused_session(cx)
+                }
+            }
+            Action::SessionHotkey => {
+                if self.state.session_started_at.is_some() && !self.listening() {
+                    self.end_paused_session(cx)
+                } else {
+                    self.toggle_capture(cx)
+                }
+            }
+            Action::OverlayAudio => {
+                if self.listening() {
+                    self.stop_listening(true, cx)
+                } else {
+                    self.toggle_capture(cx)
+                }
+            }
+            Action::Chat { question, screen, smart } => self.run_chat(question, screen, smart, cx),
+            Action::CancelChat => {
+                if let Some(c) = self.svc().chat_cancel.take() {
+                    c.cancel();
+                }
+            }
+            Action::NewChat => self.clear_chat(cx),
+            Action::NewChatShortcut => {
+                if !self.state.busy {
+                    self.clear_chat(cx)
+                }
+            }
+            Action::AskShortcut => self.ask_shortcut(cx),
+            Action::ImproveSolution => {
+                if self.state.busy {
+                    return;
+                }
+                if self.state.conversation.is_empty() {
+                    self.notify_user("Ask for a solution first.", true, cx);
+                    return;
+                }
+                self.run_chat(copilot_ai::prompts::IMPROVE_SOLUTION_QUESTION.to_string(), false, true, cx);
+            }
+            Action::Screenshot => self.run_screenshot(false, cx),
+            Action::FullScreenshot => self.run_screenshot(true, cx),
+            Action::ToggleStealth => self.toggle_stealth(cx),
+            Action::SaveMode { id, title, instructions } => {
+                let result = self.svc().modes.save(id.as_deref(), &title, &instructions, copilot_core::modes::ModeReferences::Keep);
+                self.after_mode_change(result, cx);
+            }
+            Action::DeleteMode(id) => {
+                let result = self.svc().modes.remove(&id);
+                self.after_mode_change(result, cx);
+            }
+            Action::SaveSettings(input) => self.save_settings(input, cx),
+            Action::SearchMeetings(q) => self.search_meetings(q, cx),
+            Action::OpenMeeting(id) => match self.svc().history.get(&id) {
+                Ok(m) => cx.emit(StoreEvent::MeetingOpened { id: m.id, title: m.title, notes: m.notes, transcript: m.transcript }),
+                Err(e) => self.notify_user(e, true, cx),
+            },
+            Action::SaveMeeting { id, title, notes } => {
+                if self.state.busy {
+                    return self.notify_user("Wait for the current action to finish.", true, cx);
+                }
+                match self.svc().history.edit(&id, &title, &notes) {
+                    Ok(m) => {
+                        self.notify_user("Meeting saved.", false, cx);
+                        cx.emit(StoreEvent::MeetingOpened { id: m.id, title: m.title, notes: m.notes, transcript: m.transcript });
+                        self.search_meetings(String::new(), cx);
+                    }
+                    Err(e) => self.notify_user(e, true, cx),
+                }
+            }
+            Action::GenerateNotes(id) => self.generate_notes(id, cx),
+            Action::ExportMeeting { id, copy } => self.export_meeting(id, copy, cx),
+            Action::DeleteMeeting(id) => {
+                if self.state.busy {
+                    return self.notify_user("Wait for the current action to finish.", true, cx);
+                }
+                match self.svc().history.delete(&id) {
+                    Ok(()) => {
+                        cx.emit(StoreEvent::MeetingClosed);
+                        self.notify_user("Meeting deleted.", false, cx);
+                        self.search_meetings(String::new(), cx);
+                    }
+                    Err(e) => self.notify_user(e, true, cx),
+                }
+            }
+            Action::AskHistory { id, question, query } => self.ask_history(id, question, query, cx),
+            Action::AddContext => self.add_context(cx),
+            Action::RemoveContext(id) => {
+                if let Err(e) = self.svc().context.remove(&id) {
+                    self.notify_user(e, true, cx);
+                }
+                self.refresh_from_services();
+            }
+            Action::SaveContextText(text) => match self.svc().context.save_text(&text) {
+                Ok(saved) => {
+                    self.notify_user(if saved.trim().is_empty() { "Context text cleared." } else { "Context text saved." }, false, cx);
+                    self.refresh_from_services();
+                    cx.emit(StoreEvent::ContextTextSaved(saved));
+                }
+                Err(e) => self.notify_user(e, true, cx),
+            },
+        }
+        cx.notify();
+    }
+
+    fn default_opacity(&self) -> f32 {
+        let percent: i32 = self.state.settings.get("OVERLAY_OPACITY").and_then(|v| v.parse().ok()).unwrap_or(100);
+        if (30..=100).contains(&percent) { percent as f32 / 100. } else { 1.0 }
+    }
+
+    /// `toggleOverlayVisibility`.
+    fn toggle_overlay(&mut self, cx: &mut Context<Self>) {
+        if self.state.overlay_visible {
+            self.overlay_suppressed = true;
+            self.set_overlay_visible(false, cx);
+            return;
+        }
+        self.overlay_suppressed = false;
+        if self.state.overlay.status == Status::Hidden {
+            if !self.state.latest_reply.is_empty() {
+                let reply = self.state.latest_reply.clone();
+                self.send_state(Status::Answer, reply, None, cx);
+            } else {
+                let label = if self.state.stealth { "Stealth" } else { "Ready" };
+                self.send_state(Status::Idle, "", Some(label), cx);
+            }
+        } else {
+            let o = self.state.overlay.clone();
+            self.send_state(o.status, o.text, o.label.as_deref(), cx);
+        }
+    }
+
+    /// `askShortcut`.
+    fn ask_shortcut(&mut self, cx: &mut Context<Self>) {
+        if self.state.busy {
+            return;
+        }
+        let windows = cx.global::<AppWindows>();
+        let foreground = win::foreground();
+        let overlay_focused = windows.overlay.as_ref().is_some_and(|o| o.2 == foreground);
+        let workspace_focused = windows.workspace.as_ref().is_some_and(|w| w.2 == foreground);
+        if (overlay_focused || workspace_focused) && !self.state.stealth {
+            cx.emit(StoreEvent::AskShortcut);
+        } else if self.state.use_screen_context || self.state.session_started_at.is_some() {
+            let screen = self.state.use_screen_context;
+            self.run_chat(String::new(), screen, false, cx);
+        } else {
+            if !self.state.overlay_visible {
+                self.toggle_overlay(cx);
+            }
+            if !self.state.stealth {
+                cx.emit(StoreEvent::FocusComposer);
+            }
+        }
+    }
+
+    fn choose_mode(&mut self, id: String, cx: &mut Context<Self>) {
+        if let Some(s) = self.services.as_mut() {
+            if let Err(e) = s.modes.choose(&id) {
+                return self.notify_user(e, true, cx);
+            }
+            self.refresh_from_services();
+        } else {
+            self.state.selected_mode = id;
+        }
+    }
+
+    fn after_mode_change(&mut self, result: Result<(), String>, cx: &mut Context<Self>) {
+        match result {
+            Ok(()) => self.refresh_from_services(),
+            Err(e) => self.notify_user(e, true, cx),
+        }
+    }
+
+    fn clear_chat(&mut self, cx: &mut Context<Self>) {
+        if self.state.busy {
+            return self.notify_user("Wait for the current action to finish.", true, cx);
+        }
+        self.state.conversation.clear();
+        let len = self.state.transcript.len();
+        if let Some(s) = self.services.as_mut() {
+            s.context_starts_at = len;
+        }
+        self.state.latest_reply.clear();
+        let status = if self.state.overlay_visible { Status::Idle } else { Status::Hidden };
+        self.send_state(status, "", None, cx);
+        cx.emit(StoreEvent::NewChat);
+    }
+
+    // ---------- session ----------
+
+    fn update_transcript(&mut self, segment: &str) {
+        let paused = self.services.as_ref().map(|s| s.paused_transcript.clone()).unwrap_or_default();
+        self.state.transcript = [paused.as_str(), segment.trim()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join("\n\n");
+    }
+
+    fn begin_session(&mut self) {
+        if self.state.session_started_at.is_some() {
+            return;
+        }
+        self.state.session_started_at = Some(Instant::now());
+        self.state.latest_reply.clear();
+        self.state.conversation.clear();
+        let s = self.svc();
+        s.session_started_ms = Some(copilot_core::history::now_ms());
+        s.paused_transcript.clear();
+        s.context_starts_at = 0;
+    }
+
+    /// `toggleCapture` + `toggleLiveListening`.
+    fn toggle_capture(&mut self, cx: &mut Context<Self>) {
+        if self.state.busy {
+            return;
+        }
+        if self.listening() {
+            return self.stop_listening(false, cx);
+        }
+        let s = self.svc();
+        let check = (|| -> Result<_, String> {
+            if !copilot_core::config::missing_transcription_keys(&s.env)?.is_empty() {
+                return Err("Add your transcription API key in Settings.".into());
+            }
+            let source = AudioSource::parse(s.env.get("AUDIO_SOURCE").map(String::as_str).unwrap_or("system")).unwrap_or(AudioSource::System);
+            if source != AudioSource::System {
+                let status = copilot_platform::permissions::microphone_status();
+                if matches!(status, copilot_platform::permissions::PermissionStatus::Denied | copilot_platform::permissions::PermissionStatus::Restricted) {
+                    return Err("Allow microphone access in Windows Settings → Privacy & security → Microphone.".into());
+                }
+            }
+            Ok((s.transcriber()?, source))
+        })();
+        let (transcriber, source) = match check {
+            Ok(v) => v,
+            Err(e) => return self.send_state(Status::Error, e, None, cx),
+        };
+        let previous = self.state.transcript.clone();
+        let paused = self.svc().paused_transcript.clone();
+        self.state.transcript = if self.state.session_started_at.is_none() { String::new() } else { paused };
+        let hint = self.listening_hint();
+        self.send_state(Status::Recording, format!("Listening… {hint}"), None, cx);
+        self.state.busy = true;
+        cx.notify();
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        let capture = copilot_platform::audio::start_capture(source, tx);
+        let capture = match capture {
+            Ok(c) => c,
+            Err(e) => {
+                self.state.busy = false;
+                self.state.transcript = previous;
+                return self.send_state(Status::Error, e, None, cx);
+            }
+        };
+        let (session, mut events) = {
+            let _guard = self.svc().runtime.enter();
+            LiveSession::start(rx, source, Arc::new(transcriber))
+        };
+        let session = Arc::new(session);
+        let s = self.svc();
+        s.capture = Some(capture);
+        s.live = Some(session);
+        self.begin_session();
+        self.state.listening = true;
+        self.state.busy = false;
+        cx.notify();
+        // Live transcript and unexpected stops (`onTranscript`, `onUnexpectedExit`).
+        let (etx, erx) = async_channel::unbounded();
+        self.svc().runtime.spawn(async move {
+            while let Some(event) = events.recv().await {
+                if etx.send(event).await.is_err() {
+                    break;
+                }
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            while let Ok(event) = erx.recv().await {
+                let alive = this.update(cx, |store, cx| {
+                    match event {
+                        LiveEvent::Transcript(text) => store.update_transcript(&text),
+                        LiveEvent::Error(message) => {
+                            let transcript = store.state.transcript.clone();
+                            store.svc().paused_transcript = transcript;
+                            store.teardown_capture();
+                            store.send_state(Status::Error, message, None, cx);
+                        }
+                    }
+                    cx.notify();
+                });
+                if alive.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        let _ = LISTENING_START_TIMEOUT;
+    }
+
+    fn teardown_capture(&mut self) {
+        let s = self.svc();
+        if let Some(mut c) = s.capture.take() {
+            c.stop();
+        }
+        if let Some(live) = s.live.take() {
+            s.runtime.spawn(async move { live.stop().await });
+        }
+        self.state.listening = false;
+    }
+
+    /// `stopListening(pause)`: flush the last words, stop, and archive unless pausing.
+    fn stop_listening(&mut self, pause: bool, cx: &mut Context<Self>) {
+        if self.state.busy {
+            return;
+        }
+        let Some(live) = self.svc().live.clone() else {
+            if !pause {
+                self.end_paused_session(cx);
+            }
+            return;
+        };
+        self.state.busy = true;
+        cx.notify();
+        let flush = self.svc().runtime.spawn(async move {
+            let text = live.flush_and_transcript().await;
+            live.stop().await;
+            text
+        });
+        cx.spawn(async move |this, cx| {
+            let result = flush.await.map_err(|e| e.to_string()).and_then(|r| r);
+            let _ = this.update(cx, |store, cx| {
+                if let Some(mut c) = store.svc().capture.take() {
+                    c.stop();
+                }
+                store.svc().live = None;
+                store.state.listening = false;
+                if let Ok(text) = &result {
+                    store.update_transcript(text);
+                }
+                let transcript = store.state.transcript.clone();
+                store.svc().paused_transcript = transcript;
+                store.state.busy = false;
+                if !pause {
+                    store.archive_session(cx);
+                }
+                match result {
+                    Err(e) if e != copilot_ai::live::NOT_LISTENING_MESSAGE && e != copilot_ai::live::STOPPED_MESSAGE => store.send_state(Status::Error, e, None, cx),
+                    _ => store.show_stopped_recording(cx),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn show_stopped_recording(&mut self, cx: &mut Context<Self>) {
+        let o = self.state.overlay.clone();
+        if matches!(o.status, Status::Answer | Status::Error) {
+            self.send_state(o.status, o.text, o.label.as_deref(), cx);
+        } else if !self.state.latest_reply.is_empty() {
+            let reply = self.state.latest_reply.clone();
+            self.send_state(Status::Answer, reply, None, cx);
+        } else {
+            self.send_state(Status::Idle, "Recording stopped. Your copilot is ready when you are.", None, cx);
+        }
+    }
+
+    fn end_paused_session(&mut self, cx: &mut Context<Self>) {
+        if self.state.busy || self.state.session_started_at.is_none() {
+            return;
+        }
+        self.archive_session(cx);
+    }
+
+    /// `archiveSession`: save the transcript, then ask for meeting notes.
+    fn archive_session(&mut self, cx: &mut Context<Self>) {
+        if self.state.session_started_at.is_none() {
+            return;
+        }
+        let transcript = self.state.transcript.trim().to_string();
+        let started = self.svc().session_started_ms.take().unwrap_or_else(copilot_core::history::now_ms);
+        self.state.session_started_at = None;
+        self.svc().paused_transcript.clear();
+        if transcript.is_empty() {
+            return;
+        }
+        let meeting = match self.svc().history.add(started, &transcript) {
+            Ok(m) => m,
+            Err(e) => return self.notify_user(e, true, cx),
+        };
+        self.search_meetings(String::new(), cx);
+        let Ok(provider) = self.svc().provider() else { return };
+        let language = self.svc().output_language();
+        let job = self.svc().runtime.spawn(async move { copilot_ai::notes::meeting_notes(provider.as_ref(), &meeting.transcript, &language).await.map(|n| (meeting, n)) });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok((meeting, notes))) = job.await {
+                let _ = this.update(cx, |store, cx| {
+                    if !notes.is_empty() {
+                        let _ = store.svc().history.edit(&meeting.id, &meeting.title, &notes);
+                    }
+                    store.search_meetings(String::new(), cx);
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// `before-quit`: keep a transcript that was never archived.
+    pub fn save_on_quit(&mut self) {
+        let transcript = self.state.transcript.trim().to_string();
+        let Some(s) = self.services.as_mut() else { return };
+        if self.state.session_started_at.is_none() || transcript.is_empty() {
+            return;
+        }
+        let started = s.session_started_ms.take().unwrap_or_else(copilot_core::history::now_ms);
+        let _ = s.history.add(started, &transcript);
+        self.state.session_started_at = None;
+    }
+
+    // ---------- chat ----------
+
+    fn assert_agent_ready(&mut self) -> Result<(), String> {
+        if self.state.busy {
+            return Err("Wait for the current action to finish.".into());
+        }
+        if !copilot_core::config::missing_agent_keys(&self.svc().env)?.is_empty() {
+            return Err("Add your AI provider key in Settings.".into());
+        }
+        Ok(())
+    }
+
+    /// `runChat`.
+    fn run_chat(&mut self, question: String, use_screen: bool, smart: bool, cx: &mut Context<Self>) {
+        if self.state.busy {
+            return;
+        }
+        if let Err(e) = self.assert_agent_ready() {
+            self.send_state(Status::Error, e.clone(), None, cx);
+            cx.emit(StoreEvent::ChatDone { question, ok: false });
+            return;
+        }
+        let provider = match self.svc().provider() {
+            Ok(p) => p,
+            Err(e) => return self.send_state(Status::Error, e, None, cx),
+        };
+        let cancel = CancellationToken::new();
+        self.svc().chat_cancel = Some(cancel.clone());
+        self.state.chat_active = true;
+        self.state.busy = true;
+        let previous_reply = self.state.latest_reply.clone();
+        let mode = self.svc().modes.active();
+        let reference = match self.svc().context.agent_context(mode.reference_ids.as_deref()) {
+            Ok(r) => r,
+            Err(e) => {
+                self.state.busy = false;
+                self.state.chat_active = false;
+                return self.send_state(Status::Error, e, None, cx);
+            }
+        };
+        let history: Vec<ChatTurn> = self.state.conversation.iter().map(|t| ChatTurn { question: t.question.clone(), answer: t.answer.clone() }).collect();
+        let language = self.svc().output_language();
+        let live = self.svc().live.clone();
+        let session = self.state.session_started_at.is_some();
+        let context_starts_at = self.svc().context_starts_at;
+        let handle = self.svc().runtime.handle().clone();
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            // Screen context: hide our windows, capture, restore (`withWindowsHidden`).
+            let mut screenshot = None;
+            if use_screen {
+                let restore = cx.update(hide_windows_for_capture);
+                cx.background_executor().timer(Duration::from_millis(100)).await;
+                let shot = context_display_png();
+                cx.update(|cx| restore_windows_after_capture(restore, cx));
+                match shot {
+                    Ok(png) => screenshot = Some(png),
+                    Err(e) => {
+                        let _ = this.update(cx, |s, cx| s.finish_chat_error(e, &question, cx));
+                        return;
+                    }
+                }
+            }
+            if cancel.is_cancelled() {
+                let _ = this.update(cx, |s, cx| s.finish_chat_cancelled(previous_reply, &question, cx));
+                return;
+            }
+            // Flush the latest words before asking (`transcription.flushAndTranscript()`).
+            if let Some(live) = live.filter(|l| l.active()) {
+                if let Ok(Ok(text)) = handle.spawn(async move { live.flush_and_transcript().await }).await {
+                    let _ = this.update(cx, |s, _| s.update_transcript(&text));
+                }
+            }
+            let transcript = this
+                .update(cx, |s, cx| {
+                    s.send_state(Status::Thinking, "Thinking…", Some("Ask AI"), cx);
+                    session.then(|| slice_from(&s.state.transcript, context_starts_at))
+                })
+                .ok()
+                .flatten();
+            let input = AskInput {
+                question: question.clone(),
+                transcript,
+                history: Some(history),
+                mode: Some(mode.instructions.clone()),
+                reference,
+                screenshot,
+                archive: false,
+                smart,
+                language,
+            };
+            let req = request::ask_with_context_request(&input);
+            let (tx, rx) = async_channel::unbounded::<String>();
+            let job_cancel = cancel.clone();
+            let job = handle.spawn(async move { provider.answer(&req, move |full| drop(tx.try_send(full.to_string())), job_cancel).await });
+            while let Ok(full) = rx.recv().await {
+                if cancel.is_cancelled() {
+                    continue;
+                }
+                let _ = this.update(cx, |s, cx| s.send_state(Status::Answer, full, Some("Ask AI"), cx));
+            }
+            let result = job.await.map_err(|e| e.to_string()).and_then(|r| r);
+            let _ = this.update(cx, |s, cx| {
+                if cancel.is_cancelled() {
+                    return s.finish_chat_cancelled(previous_reply, &question, cx);
+                }
+                match result {
+                    Ok(answer) if !answer.is_empty() => {
+                        let asked = if !question.is_empty() {
+                            question.clone()
+                        } else if use_screen {
+                            "Ask about my screen".into()
+                        } else {
+                            "Ask about this session".into()
+                        };
+                        let keep = s.state.conversation.len().saturating_sub(15);
+                        s.state.conversation.drain(..keep);
+                        s.state.conversation.push(Turn { question: asked, answer: answer.clone() });
+                        s.send_state(Status::Answer, answer, Some("Ask AI"), cx);
+                        s.end_chat();
+                        cx.emit(StoreEvent::ChatDone { question: question.clone(), ok: true });
+                    }
+                    Ok(_) => s.finish_chat_error("The provider did not return a response.".into(), &question, cx),
+                    Err(e) => s.finish_chat_error(e, &question, cx),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn end_chat(&mut self) {
+        self.state.busy = false;
+        self.state.chat_active = false;
+        if let Some(s) = self.services.as_mut() {
+            s.chat_cancel = None;
+        }
+    }
+
+    fn finish_chat_error(&mut self, message: String, question: &str, cx: &mut Context<Self>) {
+        self.end_chat();
+        self.send_state(Status::Error, message, None, cx);
+        cx.emit(StoreEvent::ChatDone { question: question.into(), ok: false });
+    }
+
+    fn finish_chat_cancelled(&mut self, previous_reply: String, question: &str, cx: &mut Context<Self>) {
+        self.end_chat();
+        self.state.latest_reply = previous_reply;
+        self.send_state(Status::Idle, "Response stopped.", Some("Ask AI"), cx);
+        cx.emit(StoreEvent::ChatDone { question: question.into(), ok: false });
+    }
+
+    // ---------- screenshots ----------
+
+    /// `runScreenshot`: region (`captureRegion`) or full primary display.
+    fn run_screenshot(&mut self, full: bool, cx: &mut Context<Self>) {
+        if self.state.busy {
+            return;
+        }
+        if !copilot_core::config::missing_agent_keys(&self.svc().env).map(|m| m.is_empty()).unwrap_or(false) {
+            return self.send_state(Status::Error, "Add your API keys in Meeting Copilot → Settings to get started.", None, cx);
+        }
+        let provider = match self.svc().provider() {
+            Ok(p) => p,
+            Err(e) => return self.send_state(Status::Error, e, None, cx),
+        };
+        let mode = self.svc().modes.active();
+        let reference = self.svc().context.agent_context(mode.reference_ids.as_deref()).unwrap_or_default();
+        let overlay_was_visible = self.state.overlay_visible;
+        self.set_overlay_visible(false, cx);
+        self.state.busy = true;
+        let handle = self.svc().runtime.handle().clone();
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(80)).await;
+            let restore = cx.update(hide_windows_for_capture);
+            let png: Result<Option<Vec<u8>>, String> = if full {
+                copilot_platform::screen::primary_display_png().map(Some).map_err(|_| "Could not capture the primary display. Check Screen Recording permission.".to_string())
+            } else {
+                match crate::win::primary_screenshot() {
+                    Some(shot) => {
+                        let rx = cx.update(|cx| crate::ui::region::open(shot, cx));
+                        Ok(rx.recv().await.ok().flatten())
+                    }
+                    None => Err("Could not capture the screen.".into()),
+                }
+            };
+            cx.update(|cx| restore_windows_after_capture(restore, cx));
+            let png = match png {
+                Ok(Some(png)) => png,
+                Ok(None) => {
+                    let _ = this.update(cx, |s, cx| {
+                        s.state.busy = false;
+                        if overlay_was_visible && !s.overlay_suppressed {
+                            s.set_overlay_visible(true, cx);
+                        }
+                        cx.notify();
+                    });
+                    return;
+                }
+                Err(e) => {
+                    let _ = this.update(cx, |s, cx| {
+                        s.state.busy = false;
+                        s.send_state(Status::Error, e, None, cx);
+                    });
+                    return;
+                }
+            };
+            let _ = this.update(cx, |s, cx| s.send_state(Status::Thinking, "Reading the screenshot…", None, cx));
+            let mode_instructions = mode.instructions.clone();
+            let req = if full {
+                request::full_screenshot_request(&png, &reference, Some(&mode_instructions))
+            } else {
+                request::screenshot_request(&png, &reference, Some(&mode_instructions))
+            };
+            let (tx, rx) = async_channel::unbounded::<String>();
+            let job = handle.spawn(async move { provider.answer(&req, move |full| drop(tx.try_send(full.to_string())), CancellationToken::new()).await });
+            while let Ok(text) = rx.recv().await {
+                let _ = this.update(cx, |s, cx| s.send_state(Status::Answer, text, None, cx));
+            }
+            let result = job.await.map_err(|e| e.to_string()).and_then(|r| r);
+            let _ = this.update(cx, |s, cx| {
+                s.state.busy = false;
+                match result {
+                    Ok(answer) => {
+                        let text = if answer.is_empty() { "The request wasn't clear.".to_string() } else { answer };
+                        let keep = s.state.conversation.len().saturating_sub(15);
+                        s.state.conversation.drain(..keep);
+                        s.state.conversation.push(Turn { question: "Solve the problem in my screenshot".into(), answer: text.clone() });
+                        s.send_state(Status::Answer, text.clone(), None, cx);
+                        cx.write_to_clipboard(ClipboardItem::new_string(text));
+                    }
+                    Err(e) => s.send_state(Status::Error, e, None, cx),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    // ---------- stealth and protection ----------
+
+    fn apply_protection(&mut self, cx: &mut Context<Self>) {
+        let protect = self.state.stealth || self.state.screen_share_protection;
+        cx.emit(StoreEvent::ProtectionChanged(protect));
+    }
+
+    /// `setStealthMode`.
+    fn toggle_stealth(&mut self, cx: &mut Context<Self>) {
+        if self.stealth_transition {
+            return;
+        }
+        let enable = !self.state.stealth;
+        if enable && !self.state.stealth_available {
+            return self.send_state(Status::Error, "Configure an available stealth shortcut in Settings before enabling stealth mode.", None, cx);
+        }
+        self.stealth_transition = true;
+        self.state.stealth = enable;
+        self.apply_protection(cx);
+        cx.emit(StoreEvent::StealthChanged(enable));
+        if enable {
+            if self.state.overlay.status == Status::Hidden {
+                let (stealth_key, hotkey) = {
+                    let s = self.svc();
+                    (crate::ui::kit::shortcut_chip(&s.shortcut("STEALTH_HOTKEY")), crate::ui::kit::shortcut_chip(&s.shortcut("HOTKEY")))
+                };
+                self.send_state(
+                    Status::Idle,
+                    format!("Stealth mode is on. {stealth_key} restores the app.\n{hotkey} starts or stops listening. Screen-share invisibility is not guaranteed."),
+                    Some("Stealth"),
+                    cx,
+                );
+            } else {
+                let o = self.state.overlay.clone();
+                self.send_state(o.status, o.text, o.label.as_deref(), cx);
+            }
+        } else {
+            let o = self.state.overlay.clone();
+            self.send_state(o.status, o.text, o.label.as_deref(), cx);
+            cx.emit(StoreEvent::WorkspaceRequested);
+        }
+        self.stealth_transition = false;
+    }
+
+    // ---------- settings ----------
+
+    /// `app-save-settings`.
+    fn save_settings(&mut self, input: Vec<(String, String)>, cx: &mut Context<Self>) {
+        if self.state.stealth {
+            return self.notify_user("Turn off stealth mode before changing settings.", true, cx);
+        }
+        if self.state.busy || self.state.session_started_at.is_some() || self.listening() {
+            return self.notify_user("Stop listening and wait for the current action before changing settings.", true, cx);
+        }
+        let json = serde_json::Value::Object(input.into_iter().map(|(k, v)| (k, serde_json::Value::String(v))).collect());
+        let validated = match copilot_core::settings::validate_settings(&json) {
+            Ok(v) => v,
+            Err(e) => return self.notify_user(e, true, cx),
+        };
+        let previous: Env = self.svc().env.clone();
+        // Register the new shortcuts first; roll back on failure.
+        let mut trial = previous.clone();
+        for (k, v) in &validated {
+            trial.insert(k.clone(), v.clone());
+        }
+        if let Err(e) = self.register_hotkeys_from(&trial) {
+            let _ = self.register_hotkeys_from(&previous);
+            return self.notify_user(e, true, cx);
+        }
+        let s = self.svc();
+        let mut env = previous.clone();
+        if let Err(e) = s.settings.save(&validated, &mut env) {
+            let _ = self.register_hotkeys_from(&previous);
+            return self.notify_user(e, true, cx);
+        }
+        let s = self.svc();
+        s.env = env;
+        s.reset_provider();
+        s.startup_error.clear();
+        let auto = s.env.get("AUTO_LAUNCH").cloned().unwrap_or_default();
+        if auto != previous.get("AUTO_LAUNCH").cloned().unwrap_or_else(|| "off".into()) {
+            if let Ok(exe) = std::env::current_exe() {
+                if let Err(e) = copilot_platform::autostart::set_auto_launch(auto == "on", &exe) {
+                    self.notify_user(e, true, cx);
+                }
+            }
+        }
+        self.refresh_from_services();
+        self.state.overlay_opacity = self.default_opacity();
+        if self.state.setting("OVERLAY_DISPLAY") != previous.get("OVERLAY_DISPLAY").cloned().unwrap_or_else(|| "primary".into()) {
+            cx.emit(StoreEvent::ResetOverlay);
+        }
+        self.notify_user("Settings saved. Your copilot is ready to use them.", false, cx);
+        cx.emit(StoreEvent::SettingsSaved);
+    }
+
+    /// Registers every shortcut from `env`, returning the original's error on the first
+    /// one that cannot be registered (`registerHotkeys` / save rollback).
+    pub fn register_hotkeys_from(&mut self, env: &Env) -> Result<(), String> {
+        let overlay_visible = self.state.overlay_visible;
+        let s = self.svc();
+        let Some(hotkeys) = s.hotkeys.as_mut() else { return Ok(()) };
+        hotkeys.unregister_all();
+        s.contextual.clear();
+        s.stealth_registered = false;
+        for key in shortcuts::SHORTCUT_KEYS {
+            let value = env.get(*key).map(|v| v.trim().to_string()).unwrap_or_else(|| copilot_core::settings::setting_default(key).unwrap_or("").into());
+            if value.is_empty() {
+                continue;
+            }
+            if shortcuts::is_contextual(&value) {
+                s.contextual.push(key.to_string());
+                if !overlay_visible {
+                    continue;
+                }
+            }
+            hotkeys.register(key, &value).map_err(|_| format!("Cannot register {value}. Choose a different shortcut."))?;
+            if *key == "STEALTH_HOTKEY" {
+                s.stealth_registered = true;
+            }
+        }
+        s.contextual_registered = overlay_visible;
+        Ok(())
+    }
+
+    /// Startup registration: failures show the original error but keep the others.
+    pub fn register_hotkeys(&mut self, cx: &mut Context<Self>) {
+        let env = self.svc().env.clone();
+        let s = self.svc();
+        let Some(hotkeys) = s.hotkeys.as_mut() else { return };
+        hotkeys.unregister_all();
+        s.contextual.clear();
+        s.stealth_registered = false;
+        let mut failures = Vec::new();
+        for key in shortcuts::SHORTCUT_KEYS {
+            let value = env.get(*key).map(|v| v.trim().to_string()).unwrap_or_else(|| copilot_core::settings::setting_default(key).unwrap_or("").into());
+            if value.is_empty() {
+                continue;
+            }
+            if shortcuts::is_contextual(&value) {
+                s.contextual.push(key.to_string());
+                continue;
+            }
+            match hotkeys.register(key, &value) {
+                Ok(()) => {
+                    if *key == "STEALTH_HOTKEY" {
+                        s.stealth_registered = true;
+                    }
+                }
+                Err(_) => failures.push(value),
+            }
+        }
+        s.contextual_registered = false;
+        self.state.stealth_available = self.svc().stealth_registered;
+        if let Some(value) = failures.first() {
+            self.send_state(Status::Error, format!("Could not register hotkey {value}. Close any app using the same shortcut."), None, cx);
+        }
+    }
+
+    /// Windows: everyday Ctrl combinations are global only while the overlay shows.
+    fn sync_contextual_hotkeys(&mut self, visible: bool) {
+        let Some(s) = self.services.as_mut() else { return };
+        if s.contextual_registered == visible {
+            return;
+        }
+        let env = s.env.clone();
+        let contextual = s.contextual.clone();
+        let Some(hotkeys) = s.hotkeys.as_mut() else { return };
+        for key in contextual {
+            if visible {
+                let value = env.get(&key).cloned().unwrap_or_else(|| copilot_core::settings::setting_default(&key).unwrap_or("").into());
+                let _ = hotkeys.register(&key, &value);
+            } else {
+                hotkeys.unregister(&key);
+            }
+        }
+        s.contextual_registered = visible;
+    }
+
+    // ---------- history ----------
+
+    fn search_meetings(&mut self, query: String, cx: &mut Context<Self>) {
+        match self.svc().history.list(&query) {
+            Ok(items) => {
+                self.state.meetings = items
+                    .into_iter()
+                    .map(|m| MeetingItem { id: m.id, title: m.title, started_at: m.started_at, ended_at: m.ended_at, has_notes: m.has_notes })
+                    .collect()
+            }
+            Err(e) => self.notify_user(e, true, cx),
+        }
+        cx.notify();
+    }
+
+    fn generate_notes(&mut self, id: String, cx: &mut Context<Self>) {
+        if let Err(e) = self.assert_agent_ready() {
+            return self.notify_user(e, true, cx);
+        }
+        let meeting = match self.svc().history.get(&id) {
+            Ok(m) => m,
+            Err(e) => return self.notify_user(e, true, cx),
+        };
+        let provider = match self.svc().provider() {
+            Ok(p) => p,
+            Err(e) => return self.notify_user(e, true, cx),
+        };
+        let language = self.svc().output_language();
+        self.state.busy = true;
+        let job = self.svc().runtime.spawn(async move { copilot_ai::notes::meeting_notes(provider.as_ref(), &meeting.transcript, &language).await.map(|n| (meeting, n)) });
+        cx.spawn(async move |this, cx| {
+            let result = job.await.map_err(|e| e.to_string()).and_then(|r| r);
+            let _ = this.update(cx, |s, cx| {
+                s.state.busy = false;
+                match result {
+                    Ok((meeting, notes)) if !notes.is_empty() => match s.svc().history.edit(&meeting.id, &meeting.title, &notes) {
+                        Ok(m) => {
+                            cx.emit(StoreEvent::MeetingOpened { id: m.id, title: m.title, notes: m.notes, transcript: m.transcript });
+                            s.search_meetings(String::new(), cx);
+                        }
+                        Err(e) => s.notify_user(e, true, cx),
+                    },
+                    Ok(_) => s.notify_user("The provider did not return notes.", true, cx),
+                    Err(e) => s.notify_user(e, true, cx),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn export_meeting(&mut self, id: String, copy: bool, cx: &mut Context<Self>) {
+        let (meeting, markdown) = match (self.svc().history.get(&id), self.svc().history.markdown(&id)) {
+            (Ok(m), Ok(md)) => (m, md),
+            (Err(e), _) | (_, Err(e)) => return self.notify_user(e, true, cx),
+        };
+        if copy {
+            cx.write_to_clipboard(ClipboardItem::new_string(markdown));
+            return self.notify_user("Meeting copied as Markdown.", false, cx);
+        }
+        let name: String = meeting.title.chars().map(|c| if c.is_alphanumeric() || " ._-".contains(c) { c } else { ' ' }).collect::<String>().trim().to_string();
+        let name = if name.is_empty() { "Meeting".to_string() } else { name };
+        let dir = dirs_documents();
+        let rx = cx.prompt_for_new_path(&dir, Some(&format!("{name}.md")));
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(path))) = rx.await {
+                let result = std::fs::write(&path, markdown).map_err(|e| e.to_string());
+                let _ = this.update(cx, |s, cx| match result {
+                    Ok(()) => s.notify_user("Meeting exported.", false, cx),
+                    Err(e) => s.notify_user(e, true, cx),
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn ask_history(&mut self, id: Option<String>, question: String, query: String, cx: &mut Context<Self>) {
+        if let Err(e) = self.assert_agent_ready() {
+            return self.notify_user(e, true, cx);
+        }
+        let prompt = match copilot_core::text::bounded_text(Some(&question), 4000, "Question", false) {
+            Ok(p) => p,
+            Err(e) => return self.notify_user(e, true, cx),
+        };
+        let history = &self.svc().history;
+        let selected: Vec<copilot_core::history::Meeting> = match &id {
+            Some(id) => history.get(id).into_iter().collect(),
+            None => history.list(&query).unwrap_or_default().into_iter().take(8).filter_map(|m| history.get(&m.id).ok()).collect(),
+        };
+        if selected.is_empty() {
+            return self.notify_user("No matching meetings.", true, cx);
+        }
+        let single = selected.len() == 1;
+        let archived: Vec<request::ArchivedMeeting> = selected
+            .iter()
+            .map(|m| request::ArchivedMeeting {
+                title: &m.title,
+                started_at_ms: m.started_at,
+                transcript: utf16_prefix(&m.transcript, if single { 75_000 } else { 7_000 }),
+                notes: utf16_prefix(&m.notes, if single { 20_000 } else { 2_000 }),
+            })
+            .collect();
+        let transcript = request::archive_transcript(&archived);
+        let provider = match self.svc().provider() {
+            Ok(p) => p,
+            Err(e) => return self.notify_user(e, true, cx),
+        };
+        let language = self.svc().output_language();
+        let req = request::ask_with_context_request(&AskInput {
+            question: prompt,
+            transcript: Some(transcript),
+            history: None,
+            mode: None,
+            reference: String::new(),
+            screenshot: None,
+            archive: true,
+            smart: false,
+            language,
+        });
+        self.state.busy = true;
+        let job = self.svc().runtime.spawn(async move { provider.answer(&req, |_| {}, CancellationToken::new()).await });
+        cx.spawn(async move |this, cx| {
+            let result = job.await.map_err(|e| e.to_string()).and_then(|r| r);
+            let _ = this.update(cx, |s, cx| {
+                s.state.busy = false;
+                match result {
+                    Ok(answer) => cx.emit(StoreEvent::HistoryAnswer(answer)),
+                    Err(e) => s.notify_user(e, true, cx),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    // ---------- context library ----------
+
+    fn add_context(&mut self, cx: &mut Context<Self>) {
+        if self.state.stealth {
+            return self.notify_user("Turn off stealth mode before importing documents.", true, cx);
+        }
+        let rx = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: true, prompt: Some("Add to context library".into()) });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = rx.await {
+                let _ = this.update(cx, |s, cx| {
+                    if let Err(e) = s.svc().context.add_paths(&paths) {
+                        s.notify_user(e, true, cx);
+                    }
+                    s.refresh_from_services();
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+}
+
+/// The display under the cursor, scaled to 2048 px on the long side (`captureContextDisplay`).
+fn context_display_png() -> Result<Vec<u8>, String> {
+    let (x, y) = win::cursor_position();
+    let index = copilot_platform::screen::display_index_at(x, y).unwrap_or(0);
+    copilot_platform::screen::display_png_scaled(index, 2048).map_err(|_| "Could not read this display. Check that screen capture is allowed in Windows Settings.".to_string())
+}
+
+/// `liveTranscript.slice(contextStartsAt)`, on a char boundary.
+fn slice_from(text: &str, start: usize) -> String {
+    let mut i = start.min(text.len());
+    while !text.is_char_boundary(i) {
+        i -= 1;
+    }
+    text[i..].to_string()
+}
+
+/// `.slice(0, n)` in UTF-16 code units.
+fn utf16_prefix(text: &str, units: usize) -> &str {
+    let mut count = 0;
+    for (i, c) in text.char_indices() {
+        count += c.len_utf16();
+        if count > units {
+            return &text[..i];
+        }
+    }
+    text
+}
+
+fn dirs_documents() -> std::path::PathBuf {
+    std::env::var_os("USERPROFILE").map(|p| std::path::PathBuf::from(p).join("Documents")).unwrap_or_else(|| ".".into())
+}
+
+/// Hides the overlay and workspace for a capture; returns what was visible.
+pub fn hide_windows_for_capture(cx: &mut App) -> (Option<isize>, Option<isize>) {
+    let windows = cx.global::<AppWindows>();
+    let overlay = windows.overlay.as_ref().map(|o| o.2).filter(|h| win::visible(*h));
+    let workspace = windows.workspace.as_ref().map(|w| w.2).filter(|h| win::visible(*h));
+    for h in [overlay, workspace].into_iter().flatten() {
+        win::hide(h);
+    }
+    (overlay, workspace)
+}
+
+pub fn restore_windows_after_capture(previous: (Option<isize>, Option<isize>), cx: &mut App) {
+    let stealth = cx.global::<AppWindows>().store.read(cx).state.stealth;
+    if let Some(h) = previous.1 {
+        if !stealth {
+            win::show_no_activate(h, false);
+        }
+    }
+    if let Some(h) = previous.0 {
+        win::show_no_activate(h, true);
+    }
+}
+
+pub type SharedEnv = Arc<Env>;

@@ -1,0 +1,209 @@
+//! Notification-area icon with a context menu: the replacement for Electron `Tray` +
+//! `Menu.buildFromTemplate(trayTemplate())` (`src/main.ts:686-720`).
+//!
+//! On Windows `tray-icon` owns a hidden window on the creating thread, so create, update, poll and
+//! drop the [`Tray`] on the thread that pumps the Win32 message loop (GPUI's main thread); `Tray`
+//! is `!Send`. Clicks are delivered through `muda`'s process-wide `MenuEvent::receiver()`, which
+//! only [`Tray::poll`] may drain. Left and right clicks both open the menu (on macOS, which the
+//! original targeted, any click opened it).
+
+/// One row of the tray menu.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TrayItem {
+    /// A clickable row; `id` comes back from [`Tray::poll`].
+    Item { id: String, label: String, enabled: bool },
+    Separator,
+}
+
+impl TrayItem {
+    pub fn item(id: &str, label: &str, enabled: bool) -> Self {
+        Self::Item { id: id.to_string(), label: label.to_string(), enabled }
+    }
+}
+
+/// Windows truncates notification-icon tooltips to 127 UTF-16 units (`NOTIFYICONDATAW::szTip`).
+pub fn truncate_tooltip(tooltip: &str) -> String {
+    let mut units = 0;
+    let mut out = String::new();
+    for c in tooltip.chars() {
+        units += c.len_utf16();
+        if units > 127 {
+            break;
+        }
+        out.push(c);
+    }
+    out
+}
+
+pub use imp::Tray;
+
+#[cfg(windows)]
+mod imp {
+    use super::{TrayItem, truncate_tooltip};
+    use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+    use tray_icon::{Icon, TrayIcon, TrayIconBuilder, TrayIconEvent};
+
+    /// The tray icon and its menu. Dropping it removes the icon.
+    pub struct Tray {
+        icon: TrayIcon,
+        items: Vec<(String, MenuItem)>,
+    }
+
+    fn decode_icon(png: &[u8]) -> Result<Icon, String> {
+        let image = image::load_from_memory(png).map_err(|e| format!("Could not read the tray icon: {e}"))?.to_rgba8();
+        let (width, height) = image.dimensions();
+        Icon::from_rgba(image.into_raw(), width, height).map_err(|e| format!("Could not use the tray icon: {e}"))
+    }
+
+    fn build_menu(items: &[TrayItem]) -> Result<(Menu, Vec<(String, MenuItem)>), String> {
+        let menu = Menu::new();
+        let mut entries = Vec::new();
+        for item in items {
+            match item {
+                TrayItem::Item { id, label, enabled } => {
+                    let entry = MenuItem::with_id(id.as_str(), label, *enabled, None);
+                    menu.append(&entry).map_err(|e| format!("Could not build the tray menu: {e}"))?;
+                    entries.push((id.clone(), entry));
+                }
+                TrayItem::Separator => menu
+                    .append(&PredefinedMenuItem::separator())
+                    .map_err(|e| format!("Could not build the tray menu: {e}"))?,
+            }
+        }
+        Ok((menu, entries))
+    }
+
+    impl Tray {
+        /// `new Tray(icon)` + `setToolTip("Meeting Copilot")` + `setContextMenu(items)`.
+        /// `icon_png` is any PNG (16x16 or 32x32 work best).
+        pub fn new(icon_png: &[u8], items: &[TrayItem]) -> Result<Tray, String> {
+            let (menu, items) = build_menu(items)?;
+            let icon = TrayIconBuilder::new()
+                .with_icon(decode_icon(icon_png)?)
+                .with_tooltip(crate::APP_NAME)
+                .with_menu(Box::new(menu))
+                .with_menu_on_left_click(true)
+                .build()
+                .map_err(|e| format!("Could not create the tray icon: {e}"))?;
+            Ok(Tray { icon, items })
+        }
+
+        /// Replace the whole menu (`tray.setContextMenu(Menu.buildFromTemplate(..))`).
+        pub fn set_items(&mut self, items: &[TrayItem]) -> Result<(), String> {
+            let (menu, items) = build_menu(items)?;
+            self.icon.set_menu(Some(Box::new(menu)));
+            self.items = items;
+            Ok(())
+        }
+
+        /// Ids of menu items clicked since the last poll, oldest first.
+        pub fn poll(&mut self) -> Vec<String> {
+            // Icon events (hover, clicks) are not used; drain them so the channel cannot grow.
+            while TrayIconEvent::receiver().try_recv().is_ok() {}
+            let mut ids = Vec::new();
+            while let Ok(event) = MenuEvent::receiver().try_recv() {
+                if self.items.iter().any(|(id, _)| event.id == id.as_str()) {
+                    ids.push(event.id.0);
+                }
+            }
+            ids
+        }
+
+        pub fn set_tooltip(&self, tooltip: &str) -> Result<(), String> {
+            self.icon
+                .set_tooltip(Some(truncate_tooltip(tooltip)))
+                .map_err(|e| format!("Could not update the tray tooltip: {e}"))
+        }
+
+        /// `tray.setTitle(..)`: text next to the icon on macOS; Windows has no tray title, so
+        /// this does nothing there (as in Electron).
+        pub fn set_title(&self, title: &str) {
+            self.icon.set_title(Some(title));
+        }
+
+        /// Enable or disable the menu item `id`; returns whether it exists.
+        pub fn set_enabled(&self, id: &str, enabled: bool) -> bool {
+            self.item(id).map(|item| item.set_enabled(enabled)).is_some()
+        }
+
+        /// Change the label of menu item `id`; returns whether it exists.
+        pub fn set_label(&self, id: &str, label: &str) -> bool {
+            self.item(id).map(|item| item.set_text(label)).is_some()
+        }
+
+        /// Whether menu item `id` is enabled (`None` if there is no such item).
+        pub fn is_enabled(&self, id: &str) -> Option<bool> {
+            self.item(id).map(MenuItem::is_enabled)
+        }
+
+        pub fn set_icon(&self, icon_png: &[u8]) -> Result<(), String> {
+            self.icon
+                .set_icon(Some(decode_icon(icon_png)?))
+                .map_err(|e| format!("Could not update the tray icon: {e}"))
+        }
+
+        /// Raw `HWND` of the tray's hidden window (diagnostics).
+        pub fn window_handle(&self) -> isize {
+            self.icon.window_handle() as isize
+        }
+
+        fn item(&self, id: &str) -> Option<&MenuItem> {
+            self.items.iter().find(|(item_id, _)| item_id == id).map(|(_, item)| item)
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod imp {
+    use super::TrayItem;
+
+    /// Not available on this platform yet: [`Tray::new`] always fails.
+    pub struct Tray {
+        _private: (),
+    }
+
+    impl Tray {
+        pub fn new(_icon_png: &[u8], _items: &[TrayItem]) -> Result<Tray, String> {
+            Err(crate::not_supported("The tray icon"))
+        }
+        pub fn set_items(&mut self, _items: &[TrayItem]) -> Result<(), String> {
+            Err(crate::not_supported("The tray icon"))
+        }
+        pub fn poll(&mut self) -> Vec<String> {
+            Vec::new()
+        }
+        pub fn set_tooltip(&self, _tooltip: &str) -> Result<(), String> {
+            Err(crate::not_supported("The tray icon"))
+        }
+        pub fn set_title(&self, _title: &str) {}
+        pub fn set_enabled(&self, _id: &str, _enabled: bool) -> bool {
+            false
+        }
+        pub fn set_label(&self, _id: &str, _label: &str) -> bool {
+            false
+        }
+        pub fn is_enabled(&self, _id: &str) -> Option<bool> {
+            None
+        }
+        pub fn set_icon(&self, _icon_png: &[u8]) -> Result<(), String> {
+            Err(crate::not_supported("The tray icon"))
+        }
+        pub fn window_handle(&self) -> isize {
+            0
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tooltips_fit_the_windows_limit() {
+        assert_eq!(truncate_tooltip("Meeting Copilot — listening"), "Meeting Copilot — listening");
+        let long = "x".repeat(200);
+        assert_eq!(truncate_tooltip(&long).len(), 127);
+        let emoji = "😀".repeat(64); // 2 UTF-16 units each
+        assert_eq!(truncate_tooltip(&emoji).chars().count(), 63);
+    }
+}

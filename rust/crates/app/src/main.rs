@@ -1,0 +1,189 @@
+//! Meeting Copilot: pure-Rust port of the Electron app, UI in GPUI.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod assets;
+mod controller;
+mod model;
+mod services;
+mod shortcuts;
+mod shots;
+mod theme;
+mod tray;
+mod ui;
+mod win;
+mod windows;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use gpui_kit::component::{Theme, ThemeMode};
+use gpui_kit::*;
+
+use controller::{Action, Store, StoreEvent};
+use model::Page;
+use windows::AppWindows;
+
+fn apply_theme(cx: &mut App) {
+    Theme::change(ThemeMode::Dark, None, cx);
+    let theme = Theme::global_mut(cx);
+    theme.font_family = theme::FONT.into();
+    theme.font_size = px(14.);
+    theme.mono_font_family = theme::MONO.into();
+    theme.window_border = transparent_black();
+    // Placeholder text (`input::placeholder` #958a81 in app.css).
+    theme.muted_foreground = rgb(0x958a81).into();
+    theme.input = rgb(0x504841).into();
+    theme.popover = rgb(0x37322e).into();
+    theme.popover_foreground = rgb(0xeee7e1).into();
+    theme.border = rgb(0x504841).into();
+}
+
+fn main() {
+    let shot = shots::parse_args();
+    // `app.requestSingleInstanceLock()` + `second-instance` (`src/main.ts:1011`).
+    let instance = if shot.is_none() {
+        match copilot_platform::single_instance::acquire("MeetingCopilot") {
+            Ok(instance) => Some(instance),
+            Err(running) => {
+                let _ = running.signal();
+                return;
+            }
+        }
+    } else {
+        None
+    };
+    gpui_kit::application().with_assets(gpui_kit::assets::Assets).with_quit_mode(QuitMode::Explicit).run(move |cx: &mut App| {
+        gpui_kit::init(cx);
+        apply_theme(cx);
+        match shot {
+            Some(args) => run_shot(args, cx),
+            None => run_app(instance, cx),
+        }
+    });
+}
+
+fn initial_state() -> model::AppState {
+    let mut state = shots::base_state();
+    state.languages = copilot_core::settings::MEETING_LANGUAGES.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+    state.displays = copilot_platform::screen::displays()
+        .unwrap_or_default()
+        .iter()
+        .enumerate()
+        .map(|(i, d)| (d.index.to_string(), if d.name.is_empty() { format!("Display {}", i + 1) } else { d.name.clone() }))
+        .collect();
+    state
+}
+
+fn run_app(instance: Option<copilot_platform::single_instance::Instance>, cx: &mut App) {
+    let secrets: Arc<dyn copilot_core::SecretStore> = Arc::new(copilot_platform::secrets::KeyringSecretStore::new());
+    let services = services::Services::new(secrets, copilot_core::paths::app_data_dir());
+    let mut store_value = Store::with_services(initial_state(), services);
+    store_value.state.overlay_opacity = {
+        let p: i32 = store_value.state.setting("OVERLAY_OPACITY").parse().unwrap_or(100);
+        if (30..=100).contains(&p) { p as f32 / 100. } else { 1. }
+    };
+    let store = cx.new(|_| store_value);
+    cx.subscribe(&store, |_, event: &StoreEvent, cx| windows::on_store_event(event, cx)).detach();
+    cx.observe(&store, |_, cx| tray::refresh(cx)).detach();
+
+    let overlay = windows::create_overlay(store.clone(), false, None, cx).ok();
+    if let Some((_, _, hwnd)) = &overlay {
+        win::hide(*hwnd);
+    }
+    cx.set_global(AppWindows { store: store.clone(), workspace: None, overlay, overlay_suppressed: false });
+    windows::open_workspace(cx);
+    windows::start_overlay_autosize(cx);
+    tray::create(cx);
+
+    // Hotkeys live on the main thread, which pumps their Win32 messages.
+    store.update(cx, |s, cx| {
+        match copilot_platform::hotkeys::Hotkeys::new() {
+            Ok(h) => s.services.as_mut().unwrap().hotkeys = Some(h),
+            Err(e) => s.notify_user(e, true, cx),
+        }
+        s.register_hotkeys(cx);
+        s.refresh_from_services();
+    });
+
+    // One loop polls hotkeys, the tray menu and second-instance signals.
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(Duration::from_millis(30)).await;
+            let open_requested = instance.as_ref().is_some_and(|i| i.poll_signals());
+            cx.update(|cx| {
+                if open_requested {
+                    let stealth = store.read(cx).state.stealth;
+                    if !stealth {
+                        windows::open_workspace(cx);
+                    }
+                }
+                let pressed = store.update(cx, |s, _| s.services.as_mut().and_then(|svc| svc.hotkeys.as_mut()).map(|h| h.poll()).unwrap_or_default());
+                for (name, state) in pressed {
+                    if state != copilot_platform::hotkeys::Pressed::Down {
+                        continue;
+                    }
+                    if let Some(action) = shortcuts::action_for(&name) {
+                        Store::dispatch(&store, action, cx);
+                    }
+                }
+                for id in tray::poll(cx) {
+                    let action = match id.as_str() {
+                        "open" => Some(Action::OpenWorkspace),
+                        "stealth" => Some(Action::ToggleStealth),
+                        "settings" => Some(Action::OpenPage(Page::Settings)),
+                        "history" => Some(Action::OpenPage(Page::History)),
+                        "stop" => Some(Action::EndSession),
+                        "quit" => Some(Action::Quit),
+                        _ => None,
+                    };
+                    if let Some(action) = action {
+                        Store::dispatch(&store, action, cx);
+                    }
+                }
+            });
+        }
+    })
+    .detach();
+
+    cx.on_app_quit(|cx| {
+        // `before-quit`: save a session that is still open.
+        let store = cx.global::<AppWindows>().store.clone();
+        store.update(cx, |s, _| s.save_on_quit());
+        async {}
+    })
+    .detach();
+}
+
+fn run_shot(args: shots::ShotArgs, cx: &mut App) {
+    let (state, kind) = shots::shot(&args.id);
+    let store = cx.new(|_| Store::new(state));
+    let out = args.out.clone();
+    match kind {
+        shots::ShotWindow::Workspace => {
+            let (_, _, hwnd) = windows::create_workspace(store, 60., 40., cx).expect("workspace");
+            // Keep other windows from covering the capture.
+            win::show_no_activate(hwnd, true);
+            cx.spawn(async move |cx| {
+                cx.background_executor().timer(Duration::from_millis(1800)).await;
+                let (x, y, w, h) = win::client_rect(hwnd);
+                let result = win::capture_screen(x, y, w, h).ok_or("capture failed".to_string()).and_then(|px| shots::save_png(&out, w as u32, h as u32, px));
+                println!("shot {out}: {w}x{h} {result:?}");
+                cx.update(|cx| cx.quit());
+            })
+            .detach();
+        }
+        shots::ShotWindow::Overlay { transcript_open } => {
+            let (_, view, hwnd) = windows::create_overlay(store, true, Some((60., 40., 900.)), cx).expect("overlay");
+            view.update(cx, |v, _| v.open_transcript(transcript_open));
+            cx.spawn(async move |cx| {
+                cx.background_executor().timer(Duration::from_millis(1800)).await;
+                let height = cx.update(|cx| view.read(cx).content_height).max(160.).ceil() as i32;
+                let (x, y, w, _) = win::client_rect(hwnd);
+                let result = win::capture_screen(x, y, w, height).ok_or("capture failed".to_string()).and_then(|px| shots::save_png(&out, w as u32, height as u32, px));
+                println!("shot {out}: {w}x{height} {result:?}");
+                cx.update(|cx| cx.quit());
+            })
+            .detach();
+        }
+    }
+}

@@ -1,0 +1,246 @@
+//! Window management: the workspace window and the overlay (`openApplication`,
+//! `createOverlay`, `resizeOverlay`, `moveOverlay`, `resetOverlayLayout` in `src/main.ts`).
+use std::time::Duration;
+
+use gpui_kit::*;
+
+use crate::controller::{Store, StoreEvent};
+use crate::ui::overlay::OverlayView;
+use crate::ui::workspace::WorkspaceView;
+use crate::win;
+
+pub const OVERLAY_WIDTH: f32 = 840.;
+pub const OVERLAY_MIN_HEIGHT: f32 = 140.;
+
+pub struct AppWindows {
+    pub store: Entity<Store>,
+    pub workspace: Option<(AnyWindowHandle, Entity<WorkspaceView>, isize)>,
+    pub overlay: Option<(AnyWindowHandle, Entity<OverlayView>, isize)>,
+    pub overlay_suppressed: bool,
+}
+
+impl Global for AppWindows {}
+
+pub fn overlay_options(x: f32, y: f32, height: f32) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(point(px(x), px(y)), size(px(OVERLAY_WIDTH), px(height))))),
+        titlebar: None,
+        focus: false,
+        // GPUI on Windows applies `window_bounds` only when the window is shown at
+        // creation; a hidden window keeps a default size. Show it unfocused, then hide.
+        show: true,
+        kind: WindowKind::PopUp,
+        is_movable: false,
+        is_resizable: false,
+        is_minimizable: false,
+        window_background: WindowBackgroundAppearance::Transparent,
+        ..Default::default()
+    }
+}
+
+pub fn workspace_options(x: f32, y: f32) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(point(px(x), px(y)), size(px(1120.), px(780.))))),
+        titlebar: Some(TitlebarOptions { title: Some("Meeting Copilot".into()), appears_transparent: true, traffic_light_position: None }),
+        window_min_size: Some(size(px(900.), px(650.))),
+        focus: true,
+        show: true,
+        kind: WindowKind::Normal,
+        app_id: Some("meeting-copilot".into()),
+        ..Default::default()
+    }
+}
+
+/// Opens the overlay window (hidden) and returns its handle, view and HWND.
+pub fn create_overlay(store: Entity<Store>, backdrop: bool, bounds: Option<(f32, f32, f32)>, cx: &mut App) -> anyhow::Result<(AnyWindowHandle, Entity<OverlayView>, isize)> {
+    let (_, _, aw, _) = win::work_area_at(0, 0);
+    let (x, y, h) = bounds.unwrap_or((((aw as f32 - OVERLAY_WIDTH) / 2.).max(0.), 32., OVERLAY_MIN_HEIGHT));
+    let (handle, view) = gpui_kit::open_window(overlay_options(x, y, h), cx, |window, cx| {
+        cx.new(|cx| {
+            let mut v = OverlayView::new(store.clone(), window, cx);
+            v.backdrop = backdrop;
+            v
+        })
+    })?;
+    let hwnd = handle
+        .update(cx, |_, window, cx| {
+            // No DWM-drawn frame line around the transparent overlay.
+            if let Some(h) = win::hwnd_of(window) {
+                win::make_popup(h);
+            }
+
+            gpui_kit::base::Root::update(window, cx, |root, _, cx| {
+                root.style().background = Some(transparent_black().into());
+                cx.notify();
+            });
+            win::hwnd_of(window)
+        })?
+        .unwrap_or_default();
+    Ok((handle, view, hwnd))
+}
+
+pub fn create_workspace(store: Entity<Store>, x: f32, y: f32, cx: &mut App) -> anyhow::Result<(AnyWindowHandle, Entity<WorkspaceView>, isize)> {
+    let (handle, view) = gpui_kit::open_window(workspace_options(x, y), cx, |window, cx| cx.new(|cx| WorkspaceView::new(store.clone(), window, cx)))?;
+    let hwnd = handle.update(cx, |_, window, _| win::hwnd_of(window))?.unwrap_or_default();
+    Ok((handle, view, hwnd))
+}
+
+/// Overlay max height: 55% of the work area (`overlayMaxHeight`).
+pub fn overlay_max_height(hwnd: isize) -> f32 {
+    let (x, y, _, _) = win::window_rect(hwnd);
+    let (_, _, _, ah) = win::work_area_at(x, y);
+    (ah as f32 * 0.55).round()
+}
+
+/// Keeps the overlay window as tall as its content (`resizeOverlay`). Height changes go
+/// through GPUI's own `resize` (it ignores sizes set behind its back); positions are
+/// clamped to the work area afterwards with Win32.
+pub fn start_overlay_autosize(cx: &mut App) {
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(Duration::from_millis(40)).await;
+            cx.update(|cx| {
+                let Some(windows) = cx.try_global::<AppWindows>() else { return };
+                let Some((handle, view, hwnd)) = windows.overlay.clone() else { return };
+                if !win::visible(hwnd) {
+                    return;
+                }
+                let content = view.read(cx).content_height;
+                if content <= 0. {
+                    return;
+                }
+                let max = overlay_max_height(hwnd);
+                let want = content.max(OVERLAY_MIN_HEIGHT).min(max).ceil();
+                let (x, y, w, h) = win::client_rect(hwnd);
+                if (want as i32 - h).abs() > 1 {
+                    let _ = handle.update(cx, |_, window, _| window.resize(size(px(w as f32), px(want))));
+                    let (ax, ay, aw, ah) = win::work_area_at(x, y);
+                    let r = copilot_layout(x, y, w, want as i32, ax, ay, aw, ah);
+                    if (r.0, r.1) != (x, y) {
+                        win::move_client(hwnd, r.0, r.1);
+                    }
+                }
+            });
+        }
+    })
+    .detach();
+}
+
+/// `constrainOverlay` from `src/overlay-layout.ts`.
+#[allow(clippy::too_many_arguments)]
+pub fn copilot_layout(x: i32, y: i32, w: i32, h: i32, ax: i32, ay: i32, aw: i32, ah: i32) -> (i32, i32, i32, i32) {
+    let width = w.min(aw);
+    let height = h.min(ah);
+    (x.max(ax).min(ax + aw - width), y.max(ay).min(ay + ah - height), width, height)
+}
+
+pub fn show_overlay(cx: &mut App) {
+    if let Some(windows) = cx.try_global::<AppWindows>() {
+        if let Some((_, _, hwnd)) = windows.overlay {
+            win::show_no_activate(hwnd, true);
+        }
+    }
+}
+
+pub fn hide_overlay(cx: &mut App) {
+    if let Some(windows) = cx.try_global::<AppWindows>() {
+        if let Some((_, _, hwnd)) = windows.overlay {
+            win::hide(hwnd);
+        }
+    }
+}
+
+/// Handles window-level store events.
+pub fn on_store_event(event: &StoreEvent, cx: &mut App) {
+    match event {
+        StoreEvent::OverlayVisibility(true) => show_overlay(cx),
+        StoreEvent::OverlayVisibility(false) => hide_overlay(cx),
+        StoreEvent::MoveOverlay(dx, dy) => {
+            if let Some((_, _, hwnd)) = cx.try_global::<AppWindows>().and_then(|w| w.overlay.clone()) {
+                let (x, y, w, h) = win::client_rect(hwnd);
+                let (ax, ay, aw, ah) = win::work_area_at(x + dx, y + dy);
+                let r = copilot_layout(x + dx, y + dy, w, h, ax, ay, aw, ah);
+                win::move_client(hwnd, r.0, r.1);
+            }
+        }
+        StoreEvent::ResetOverlay => {
+            if let Some((_, _, hwnd)) = cx.try_global::<AppWindows>().and_then(|w| w.overlay.clone()) {
+                let (_, _, w, h) = win::client_rect(hwnd);
+                let (ax, ay, aw, ah) = overlay_work_area(cx);
+                let r = copilot_layout(ax + (aw - w) / 2, ay + 32, w, h, ax, ay, aw, ah);
+                win::move_client(hwnd, r.0, r.1);
+            }
+        }
+        StoreEvent::WorkspaceRequested | StoreEvent::OpenPage(_) => open_workspace(cx),
+        StoreEvent::ProtectionChanged(protect) => {
+            let windows = cx.global::<AppWindows>();
+            for hwnd in [windows.overlay.as_ref().map(|o| o.2), windows.workspace.as_ref().map(|w| w.2)].into_iter().flatten() {
+                let _ = copilot_platform::window::set_exclude_from_capture(hwnd, *protect);
+            }
+        }
+        StoreEvent::StealthChanged(enabled) => {
+            let windows = cx.global::<AppWindows>();
+            if let Some((_, _, hwnd)) = windows.overlay.clone() {
+                let _ = copilot_platform::window::set_click_through(hwnd, *enabled);
+                let _ = copilot_platform::window::set_no_activate(hwnd, *enabled);
+            }
+            if let Some((_, _, hwnd)) = windows.workspace.clone() {
+                if *enabled {
+                    win::hide(hwnd);
+                }
+                let _ = copilot_platform::window::set_tool_window(hwnd, *enabled);
+            }
+            crate::tray::set_visible(!enabled, cx);
+        }
+        StoreEvent::Quit => cx.quit(),
+        _ => {}
+    }
+}
+
+pub fn open_workspace(cx: &mut App) {
+    let Some(windows) = cx.try_global::<AppWindows>() else { return };
+    if windows.store.read(cx).state.stealth {
+        return;
+    }
+    if let Some((_, _, hwnd)) = windows.workspace.clone() {
+        if win::visible(hwnd) || hwnd != 0 {
+            win::show_and_focus(hwnd);
+            return;
+        }
+    }
+    let store = windows.store.clone();
+    if let Ok(created) = create_workspace(store, 200., 120., cx) {
+        let handle = created.0;
+        cx.global_mut::<AppWindows>().workspace = Some(created);
+        cx.on_window_closed(move |cx, id| {
+            if id == handle.window_id() {
+                if cx.has_global::<AppWindows>() {
+                    cx.global_mut::<AppWindows>().workspace = None;
+                }
+            }
+        })
+        .detach();
+    }
+}
+
+/// The work area for the overlay preference (`selectedDisplay()`): primary, the display
+/// under the cursor, or a display index.
+pub fn overlay_work_area(cx: &App) -> (i32, i32, i32, i32) {
+    let preference = cx.try_global::<AppWindows>().map(|w| w.store.read(cx).state.setting("OVERLAY_DISPLAY")).unwrap_or_default();
+    match preference.as_str() {
+        "cursor" => {
+            let (x, y) = win::cursor_position();
+            win::work_area_at(x, y)
+        }
+        other => {
+            if let Ok(index) = other.parse::<usize>() {
+                if let Ok(displays) = copilot_platform::screen::displays() {
+                    if let Some(d) = displays.iter().find(|d| d.index == index) {
+                        return (d.work_area.x, d.work_area.y, d.work_area.width, d.work_area.height);
+                    }
+                }
+            }
+            win::work_area_at(0, 0)
+        }
+    }
+}

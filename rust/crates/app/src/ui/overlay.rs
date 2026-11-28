@@ -1,0 +1,512 @@
+//! The floating overlay: `src/overlay/index.html`, `overlay.css` and `overlay.js`.
+use std::time::Duration;
+
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use crate::controller::{Action, Store, StoreEvent};
+use crate::model::Status;
+use crate::theme as t;
+use crate::ui::{kit, markdown};
+
+pub struct OverlayView {
+    store: Entity<Store>,
+    composer: Entity<InputState>,
+    transcript_open: bool,
+    more_open: bool,
+    /// Height of the card plus its margins, measured at the last paint.
+    pub content_height: f32,
+    pub reply_scroll: ScrollHandle,
+    /// Paint the backdrop colour behind the card (reference stills only).
+    pub backdrop: bool,
+    /// `overlayMaxHeight()`: 55% of the work area.
+    pub max_height: f32,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl OverlayView {
+    pub fn new(store: Entity<Store>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let composer = cx.new(|cx| InputState::new(window, cx).placeholder("Ask anything about your screen…"));
+        let subs = vec![
+            cx.observe(&store, |_, _, cx| cx.notify()),
+            cx.subscribe_in(&store, window, |this, _, event: &StoreEvent, window, cx| match event {
+                StoreEvent::ChatDone { question, ok: true } => {
+                    let current = this.composer.read(cx).value().to_string();
+                    if &current == question {
+                        this.clear_composer(window, cx);
+                    }
+                }
+                StoreEvent::NewChat => this.clear_composer(window, cx),
+                StoreEvent::FocusComposer => this.focus_composer(window, cx),
+                StoreEvent::AskShortcut => {
+                    let input = this.composer.clone();
+                    this.submit(input, window, cx);
+                }
+                StoreEvent::ScrollOverlay(distance) => {
+                    this.scroll_reply(*distance);
+                    cx.notify();
+                }
+                _ => {}
+            }),
+            cx.subscribe_in(&composer, window, |this, input, event: &InputEvent, window, cx| {
+                if let InputEvent::PressEnter { .. } = event {
+                    this.submit(input.clone(), window, cx);
+                }
+            }),
+        ];
+        // Tick the session clock.
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_millis(1000)).await;
+                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        Self {
+            store,
+            composer,
+            transcript_open: false,
+            more_open: false,
+            content_height: 0.,
+            reply_scroll: ScrollHandle::new(),
+            backdrop: false,
+            max_height: {
+                let (_, _, _, h) = crate::win::work_area_at(0, 0);
+                (h as f32 * 0.55).round()
+            },
+            _subscriptions: subs,
+        }
+    }
+
+    pub fn open_transcript(&mut self, open: bool) {
+        self.transcript_open = open;
+    }
+
+    pub fn focus_composer(&self, window: &mut Window, cx: &mut App) {
+        self.composer.update(cx, |input, cx| input.focus(window, cx));
+    }
+
+    pub fn clear_composer(&self, window: &mut Window, cx: &mut App) {
+        self.composer.update(cx, |input, cx| input.set_value("", window, cx));
+    }
+
+    pub fn scroll_reply(&self, distance: f32) {
+        let offset = self.reply_scroll.offset();
+        self.reply_scroll.set_offset(point(offset.x, offset.y - px(distance)));
+    }
+
+    /// `overlay-ask` submit handler in overlay.js.
+    pub fn submit(&mut self, input: Entity<InputState>, window: &mut Window, cx: &mut Context<Self>) {
+        let question = input.read(cx).value().to_string();
+        let (screen, started) = {
+            let s = &self.store.read(cx).state;
+            (s.use_screen_context, s.session_started_at.is_some())
+        };
+        if question.trim().is_empty() && !screen && !started {
+            input.update(cx, |i, cx| i.focus(window, cx));
+            return;
+        }
+        let _ = window;
+        self.act(Action::Chat { question, screen, smart: false }, cx);
+    }
+
+    fn act(&self, action: Action, cx: &mut Context<Self>) {
+        Store::dispatch(&self.store, action, cx);
+    }
+}
+
+fn pill_colors(status: Status) -> (Rgba, Option<Rgba>) {
+    match status {
+        Status::Recording => (rgb(0xffd4d4), Some(rgba(0xdc323247))),
+        Status::Transcribing | Status::Thinking => (rgb(0xd7e6ff), Some(rgba(0x5c85ff47))),
+        Status::Answer => (rgb(0xe7eeff), Some(rgba(0x8eabff2e))),
+        Status::Error => (rgb(0xffe0c2), Some(rgba(0xc86e144d))),
+        _ => (rgb(0xe6e8f2), None),
+    }
+}
+
+fn border_color(status: Status) -> Rgba {
+    match status {
+        Status::Recording => rgba(0xff606073),
+        Status::Transcribing | Status::Thinking | Status::Answer => rgba(0x8eabff6b),
+        Status::Error => rgba(0xffb05c80),
+        _ => t::o_card_border(),
+    }
+}
+
+impl Render for OverlayView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let state = self.store.read(cx).state.clone();
+        let opacity = state.overlay_opacity.clamp(0.3, 1.0);
+        let text_opacity = (opacity * 2.).min(1.);
+        let status = if state.overlay.status == Status::Hidden { Status::Idle } else { state.overlay.status };
+        let stealth = state.stealth;
+        let (pill_text, pill_bg) = pill_colors(status);
+        let label = state.overlay.label.clone().unwrap_or_else(|| status.label().to_string());
+        let reply = state.overlay.text.clone();
+        let has_code = status == Status::Answer && reply.contains("```");
+        // The card's cap is the overlay's maximum (55% of the work area), not the
+        // current window height, so it can be measured taller than the window.
+        let max_h = if self.backdrop { window.viewport_size().height } else { px(self.max_height) };
+        if std::env::var("COPILOT_DEBUG").is_ok() {
+            eprintln!("overlay viewport {:?} scale {}", window.viewport_size(), window.scale_factor());
+        }
+
+        let shortcuts = [
+            ("Record", "HOTKEY", "Start / stop recording"),
+            ("Ask AI", "SCREEN_ASSIST_HOTKEY", "Ask about your screen or audio"),
+            ("Screenshot", "SCREENSHOT_HOTKEY", "Screenshot"),
+            ("Full screenshot", "FULL_SCREENSHOT_HOTKEY", "Full screenshot"),
+            ("Show/hide", "OVERLAY_TOGGLE_HOTKEY", "Show / hide overlay"),
+            (if stealth { "Restore" } else { "Stealth" }, "STEALTH_HOTKEY", "Stealth"),
+        ];
+
+        let header = div()
+            .flex()
+            .flex_row()
+            .flex_none()
+            .items_center()
+            .gap(px(7.))
+            .px(px(12.))
+            .py(px(7.))
+            .border_b_1()
+            .border_color(rgba(0xffffff08))
+            .opacity(text_opacity)
+            .child(div().px(px(4.)).text_size(px(16.)).text_color(t::o_muted()).child("⠿"))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(7.))
+                    .px(px(6.))
+                    .py(px(3.))
+                    .rounded_full()
+                    .text_size(px(9.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(pill_text)
+                    .when_some(pill_bg, |d, bg| d.bg(bg))
+                    .child(div().size(px(4.)).rounded_full().bg(pill_text))
+                    .child(label),
+            )
+            .child(
+                div().flex().flex_1().justify_end().items_center().gap(px(4.)).children(shortcuts.iter().filter_map(|(name, key, _)| {
+                    let value = state.setting(key);
+                    (!value.is_empty()).then(|| {
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(3.))
+                            .px(px(4.))
+                            .py(px(2.))
+                            .text_size(px(8.))
+                            .child(div().text_color(t::o_muted()).child(*name))
+                            .child(
+                                div()
+                                    .text_size(px(9.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(t::o_ink())
+                                    .bg(rgba(0xffffff10))
+                                    .border_1()
+                                    .border_color(rgba(0xffffff08))
+                                    .px(px(3.))
+                                    .py(px(1.))
+                                    .rounded(px(4.))
+                                    .child(kit::shortcut_chip(&value)),
+                            )
+                    })
+                })),
+            );
+
+        let reply_el = (!reply.is_empty()).then(|| {
+            div()
+                .id("overlay-text")
+                .flex_shrink(1.)
+                .min_h(px(0.))
+                .overflow_y_scroll()
+                .track_scroll(&self.reply_scroll)
+                .px(px(18.))
+                .py(px(15.))
+                .opacity(text_opacity)
+                .child(markdown::render(&reply, opacity))
+        });
+
+        let improve = (has_code && !stealth).then(|| {
+            div()
+                .id("overlay-improve-solution")
+                .flex_none()
+                .w_full()
+                .flex()
+                .justify_center()
+                .py(px(1.))
+                .bg(rgb(0x6b6b6b))
+                .text_color(white())
+                .text_size(px(13.))
+                .line_height(px(17.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .cursor_pointer()
+                .when(state.busy, |d| d.opacity(0.5))
+                .on_click(cx.listener(|this, _, _, cx| this.act(Action::ImproveSolution, cx)))
+                .child("Improve solution")
+        });
+
+        let composer = (!stealth).then(|| {
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(10.))
+                .px(px(16.))
+                .py(px(14.))
+                .bg(t::with_alpha(rgba(0xffffff0c), opacity))
+                .opacity(text_opacity)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(px(16.))
+                        .text_color(t::o_ink())
+                        .child(Input::new(&self.composer).appearance(false).px(px(0.)).text_size(px(16.))),
+                )
+                .when(state.chat_active, |d| {
+                    d.child(
+                        div()
+                            .id("overlay-stop-chat")
+                            .h(px(34.))
+                            .px(px(10.))
+                            .flex()
+                            .items_center()
+                            .rounded(px(10.))
+                            .bg(rgba(0xffffff16))
+                            .text_size(px(11.))
+                            .text_color(rgb(0xeeeeee))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| this.act(Action::CancelChat, cx)))
+                            .child("Stop"),
+                    )
+                })
+                .child(
+                    div()
+                        .id("overlay-send")
+                        .size(px(34.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(10.))
+                        .bg(rgba(0xffffff16))
+                        .text_size(px(23.))
+                        .font_family("Segoe UI Symbol")
+                        .text_color(rgb(0xeeeeee))
+                        .cursor_pointer()
+                        .when(state.busy, |d| d.opacity(0.4))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            let input = this.composer.clone();
+                            this.submit(input, window, cx)
+                        }))
+                        .child("↵"),
+                )
+        });
+
+        let tool_button = |id: &'static str, label: String, pressed: bool| {
+            div()
+                .id(id)
+                .px(px(7.))
+                .py(px(6.))
+                .rounded(px(7.))
+                .text_color(if pressed { rgb(0xa6d4f3) } else { rgb(0xdbd7d3) })
+                .when(pressed, |d| d.bg(rgba(0x67b6e818)))
+                .cursor_pointer()
+                .hover(|s| s.bg(rgba(0xffffff10)))
+                .child(label)
+        };
+        let mode_title = state.active_mode().map(|m| m.title.clone()).unwrap_or_else(|| "General".into());
+        let audio_label = if state.listening { "Pause audio" } else if state.session_started_at.is_some() { "Resume audio" } else { "Listen" };
+
+        let toolbar = (!stealth).then(|| {
+            div()
+                .flex()
+                .flex_none()
+                .flex_row()
+                .items_center()
+                .gap(px(10.))
+                .px(px(14.))
+                .py(px(10.))
+                .text_size(px(11.))
+                .text_color(t::o_ink())
+                .opacity(text_opacity)
+                .child(
+                    div()
+                        .id("overlay-settings")
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| this.act(Action::OpenPage(crate::model::Page::Settings), cx)))
+                        .child(img(crate::assets::app_icon()).size(px(28.))),
+                )
+                .child(
+                    div()
+                        .ml_auto()
+                        .flex()
+                        .items_center()
+                        .gap(px(3.))
+                        .child(
+                            div()
+                                .id("overlay-include-screen")
+                                .flex()
+                                .items_center()
+                                .gap(px(4.))
+                                .p(px(6.))
+                                .rounded(px(7.))
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    let on = !this.store.read(cx).state.use_screen_context;
+                                    this.act(Action::SetScreenContext(on), cx)
+                                }))
+                                .child(kit::checkbox_square(state.use_screen_context, 12.))
+                                .child(div().text_color(rgb(0xdbd7d3)).child("▧ Screen")),
+                        )
+                        .child(
+                            tool_button("overlay-protect", "◉ Protect".into(), state.screen_share_protection)
+                                .on_click(cx.listener(|this, _, _, cx| this.act(Action::ToggleScreenShareProtection, cx))),
+                        )
+                        .child(
+                            div()
+                                .id("overlay-mode")
+                                .w(px(120.))
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .px(px(7.))
+                                .py(px(6.))
+                                .rounded(px(7.))
+                                .bg(rgba(0xffffff0a))
+                                .text_color(rgb(0xdbd7d3))
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| this.act(Action::CycleMode, cx)))
+                                .child(div().overflow_hidden().whitespace_nowrap().text_ellipsis().child(mode_title))
+                                .child(gpui_kit::component::Icon::new(gpui_kit::component::IconName::ChevronDown).size(px(12.)).text_color(rgb(0xdbd7d3))),
+                        )
+                        .child(
+                            tool_button("overlay-audio", audio_label.into(), false)
+                                .when(state.busy, |d| d.opacity(0.55))
+                                .on_click(cx.listener(|this, _, _, cx| this.act(Action::OverlayAudio, cx))),
+                        ),
+                )
+                .when_some(state.clock(), |d, clock| d.child(div().text_color(t::o_ink()).child(clock)))
+                .child(tool_button("overlay-history", "History".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::OpenPage(crate::model::Page::History), cx))))
+                .child(
+                    div()
+                        .id("overlay-more")
+                        .px(px(8.))
+                        .py(px(6.))
+                        .rounded(px(7.))
+                        .bg(rgba(0xffffff09))
+                        .text_color(rgb(0xc6c1bd))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(rgba(0xffffff10)))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.more_open = !this.more_open;
+                            cx.notify()
+                        }))
+                        .child("•••"),
+                )
+        });
+
+        let more = (self.more_open && !stealth).then(|| {
+            let started = state.session_started_at.is_some();
+            div()
+                .flex()
+                .flex_none()
+                .flex_wrap()
+                .gap(px(4.))
+                .mx(px(14.))
+                .mb(px(10.))
+                .p(px(7.))
+                .rounded(px(8.))
+                .bg(rgb(0x262525))
+                .border_t_1()
+                .border_color(rgba(0xffffff10))
+                .text_size(px(11.))
+                .opacity(text_opacity)
+                .child(tool_button("overlay-dashboard", "Open workspace".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::OpenWorkspace, cx))))
+                .child(tool_button("overlay-modes", "Modes & files".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::OpenPage(crate::model::Page::Modes), cx))))
+                .child(tool_button("overlay-new-chat", "New chat".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::NewChat, cx))))
+                .when(started, |d| d.child(tool_button("overlay-end", "End session".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::EndSession, cx)))))
+                .child(tool_button("overlay-transcript-toggle", "Transcript".into(), self.transcript_open).on_click(cx.listener(|this, _, _, cx| {
+                    this.transcript_open = !this.transcript_open;
+                    cx.notify()
+                })))
+                .child(tool_button("overlay-hide", "Hide widget".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::DismissOverlay, cx))))
+                .child(tool_button("overlay-quit", "Quit".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::Quit, cx))))
+        });
+
+        let transcript = (self.transcript_open && !stealth).then(|| {
+            let text = if state.transcript.is_empty() { "Recognized speech will appear here.".to_string() } else { state.transcript.clone() };
+            div()
+                .id("overlay-transcript")
+                .flex_none()
+                .max_h(px(160.))
+                .overflow_y_scroll()
+                .border_t_1()
+                .border_color(t::o_line())
+                .px(px(18.))
+                .py(px(15.))
+                .text_size(px(12.))
+                .line_height(relative(1.33))
+                .text_color(t::o_ink())
+                .opacity(text_opacity)
+                .child(text)
+        });
+
+        let card = div()
+            .id("card")
+            .flex()
+            .flex_col()
+            .max_h(max_h - px(20.))
+            .rounded(px(18.))
+            .bg(linear_gradient(
+                135.,
+                linear_color_stop(t::with_alpha(t::o_card_top(), opacity), 0.),
+                linear_color_stop(t::with_alpha(t::o_card_bottom(), opacity), 1.),
+            ))
+            .border_1()
+            .border_color(t::with_alpha(border_color(status), opacity))
+            .shadow(vec![BoxShadow {
+                color: hsla(0., 0., 0., 0.33 * opacity),
+                offset: point(px(0.), px(12.)),
+                blur_radius: px(30.),
+                spread_radius: px(0.),
+                inset: false,
+            }])
+            .overflow_hidden()
+            .font_family(t::FONT)
+            .line_height(relative(1.33))
+            .text_color(t::o_ink())
+            .child(header)
+            .children(reply_el)
+            .children(improve)
+            .children(composer)
+            .children(toolbar)
+            .children(more)
+            .children(transcript);
+
+        let entity = cx.entity();
+        div()
+            .size_full()
+            .when(self.backdrop, |d| d.bg(t::o_backdrop()))
+            .child(
+                div()
+                    .px(px(14.))
+                    .py(px(10.))
+                    .flex()
+                    .flex_col()
+                    .on_children_prepainted(move |bounds, _window, cx| {
+                        if let Some(b) = bounds.first() {
+                            let h = f32::from(b.size.height) + 20.;
+                            entity.update(cx, |this, _| this.content_height = h);
+                        }
+                    })
+                    .child(card),
+            )
+    }
+}

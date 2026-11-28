@@ -1,0 +1,555 @@
+//! History, Context library and Modes pages (`src/application/workflows.js`).
+use gpui_kit::component::input::{InputState, TextareaState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use crate::controller::{Action, Store};
+use crate::model::{AppState, Page};
+use crate::theme as t;
+use crate::ui::fields;
+use crate::ui::kit;
+use crate::ui::workspace::WorkspaceView;
+
+pub struct PageState {
+    pub history_search: Entity<InputState>,
+    pub history_question: Entity<InputState>,
+    pub meeting_title: Entity<InputState>,
+    pub meeting_notes: Entity<TextareaState>,
+    pub selected_meeting: Option<String>,
+    pub meeting_transcript: String,
+    pub history_answer: Option<String>,
+    pub context_text: Entity<TextareaState>,
+    pub mode_name: Entity<InputState>,
+    pub mode_instructions: Entity<TextareaState>,
+    pub previewing_mode: Option<String>,
+    pub editing_mode: Option<Option<String>>,
+}
+
+impl PageState {
+    pub fn new(state: &AppState, window: &mut Window, cx: &mut App) -> Self {
+        Self {
+            history_search: fields::new_input("", "Ask or search anything", false, window, cx),
+            history_question: fields::new_input("", "Which decisions are still open?", false, window, cx),
+            meeting_title: fields::new_input("", "", false, window, cx),
+            meeting_notes: fields::new_textarea("", "", window, cx),
+            selected_meeting: None,
+            meeting_transcript: String::new(),
+            history_answer: None,
+            context_text: fields::new_textarea(&state.context_text, "What should your copilot know?", window, cx),
+            mode_name: fields::new_input("", "", false, window, cx),
+            mode_instructions: fields::new_textarea("", "", window, cx),
+            previewing_mode: None,
+            editing_mode: None,
+        }
+    }
+}
+
+fn act(store: &Entity<Store>, action: Action) -> kit::Click {
+    let store = store.clone();
+    Box::new(move |_, _, cx| Store::dispatch(&store, action.clone(), cx))
+}
+
+fn format_date(ms: i64) -> String {
+    chrono::DateTime::from_timestamp_millis(ms)
+        .map(|d| d.with_timezone(&chrono::Local).format("%b %-d, %Y, %-I:%M %p").to_string())
+        .unwrap_or_default()
+}
+
+pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<WorkspaceView>) -> Div {
+    let store = view.store.clone();
+    let ps = &view.page_state;
+    let query = fields::input_value(&ps.history_search, cx);
+    let new_chat = kit::shortcut_label(&state.setting("CLEAR_CHAT_HOTKEY"));
+    let list: Vec<AnyElement> = if state.meetings.is_empty() {
+        vec![div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .min_h(px(220.))
+            .p(px(30.))
+            .text_size(px(12.))
+            .text_color(rgb(0x8b7b6e))
+            .child(if query.trim().is_empty() { "No sessions yet. End a meeting to save it here." } else { "No sessions match that search." })
+            .into_any_element()]
+    } else {
+        state
+            .meetings
+            .iter()
+            .map(|m| {
+                let id = m.id.clone();
+                let s = store.clone();
+                let minutes = ((m.ended_at - m.started_at) / 60_000).max(1);
+                div()
+                    .id(SharedString::from(format!("meeting-{}", m.id)))
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .gap(px(5.))
+                    .pl(px(12.))
+                    .pr(px(40.))
+                    .py(px(16.))
+                    .border_b_1()
+                    .border_color(rgb(0x3a332d))
+                    .rounded(px(8.))
+                    .cursor_pointer()
+                    .hover(|st| st.bg(rgb(0x302a25)))
+                    .on_click(move |_, _, cx| Store::dispatch(&s, Action::OpenMeeting(id.clone()), cx))
+                    .child(div().text_size(px(14.)).font_weight(FontWeight(550.)).child(m.title.clone()))
+                    .child(div().text_size(px(11.)).text_color(rgb(0x938477)).child(format!("{}{}", format_date(m.started_at), if m.has_notes { " · Notes ready" } else { "" })))
+                    .child(div().absolute().right(px(10.)).top(px(20.)).text_size(px(10.)).text_color(rgb(0x9b8d80)).child(format!("{minutes} min")))
+                    .into_any_element()
+            })
+            .collect()
+    };
+    let browser = div()
+        .border_1()
+        .border_color(rgb(0x3b3734))
+        .rounded(px(15.))
+        .overflow_hidden()
+        .bg(rgb(0x211f1e))
+        .mb(px(20.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .px(px(16.))
+                .py(px(12.))
+                .bg(rgb(0x2c2927))
+                .border_b_1()
+                .border_color(t::line())
+                .child(
+                    div()
+                        .id("history-back")
+                        .size(px(36.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(10.))
+                        .bg(rgb(0x393431))
+                        .text_color(rgb(0xd2c7be))
+                        .text_size(px(21.))
+                        .cursor_pointer()
+                        .on_click({
+                            let s = store.clone();
+                            move |_, _, cx| Store::dispatch(&s, Action::OpenPage(Page::Meeting), cx)
+                        })
+                        .child("←"),
+                )
+                .child(div().flex_1().text_size(px(18.)).child(gpui_kit::component::input::Input::new(&ps.history_search).appearance(false)))
+                .child(
+                    div()
+                        .id("history-search-icon")
+                        .size(px(36.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_size(px(21.))
+                        .text_color(rgb(0xd2c7be))
+                        .cursor_pointer()
+                        .on_click({
+                            let s = store.clone();
+                            let input = ps.history_search.clone();
+                            move |_, _, cx| {
+                                let q = input.read(cx).value().to_string();
+                                Store::dispatch(&s, Action::SearchMeetings(q), cx)
+                            }
+                        })
+                        .child("⌕"),
+                ),
+        )
+        .when(!query.trim().is_empty(), |d| {
+            let s = store.clone();
+            let q = query.clone();
+            d.child(
+                div()
+                    .id("history-ask-query")
+                    .m(px(16.))
+                    .flex()
+                    .items_center()
+                    .gap(px(14.))
+                    .p(px(16.))
+                    .border_1()
+                    .border_color(rgb(0x49413a))
+                    .rounded(px(11.))
+                    .bg(rgb(0x36312c))
+                    .text_color(rgb(0xeae1d9))
+                    .cursor_pointer()
+                    .on_click(move |_, _, cx| Store::dispatch(&s, Action::AskHistory { id: None, question: q.clone(), query: q.clone() }, cx))
+                    .child(div().size(px(38.)).flex().items_center().justify_center().rounded(px(10.)).bg(rgb(0x474037)).text_size(px(22.)).child("✧"))
+                    .child(div().text_size(px(15.)).font_weight(FontWeight::MEDIUM).child(format!("Ask “{}”", query.trim())))
+                    .child(div().ml_auto().child(kit::kbd("Ask AI", false))),
+            )
+            .child(div().mx(px(20.)).my(px(10.)).text_size(px(11.)).line_height(relative(1.7)).text_color(rgb(0x9c8e82)).child("Ask AI uses up to eight recent saved meetings. Search below filters titles, notes, and transcripts."))
+        })
+        .when_some(ps.history_answer.clone(), |d, answer| {
+            d.child(div().mx(px(16.)).my(px(12.)).p(px(20.)).border_1().border_color(t::line()).rounded(px(10.)).bg(rgb(0x302a26)).text_size(px(13.)).line_height(relative(1.75)).child(answer))
+        })
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .px(px(20.))
+                .pt(px(22.))
+                .pb(px(10.))
+                .child(div().text_size(px(11.)).font_weight(FontWeight::MEDIUM).text_color(rgb(0x998e85)).child("SAVED SESSIONS"))
+                .child(kit::text_button("history-refresh", "↻", None, false, act(&store, Action::SearchMeetings(query.clone())))),
+        )
+        .child(div().mx(px(18.)).min_h(px(230.)).flex().flex_col().children(list))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(px(20.))
+                .py(px(12.))
+                .border_t_1()
+                .border_color(rgb(0x3b332b))
+                .bg(rgb(0x29231e))
+                .text_size(px(10.))
+                .text_color(rgb(0x998676))
+                .child("Saved on this PC")
+                .child(kit::text_button("history-new-chat", "New chat", Some(new_chat), false, act(&store, Action::NewChat))),
+        );
+
+    let detail = ps.selected_meeting.clone().map(|id| {
+        kit::settings_card()
+            .child(kit::field("Title", fields::input_el(&ps.meeting_title)).mb(px(17.)))
+            .child(kit::field("Notes", fields::textarea_el(&ps.meeting_notes, 200.)))
+            .child(
+                div()
+                    .mt(px(12.))
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(kit::primary_button("save-meeting", "Save changes", None, state.busy, {
+                        let s = store.clone();
+                        let id = id.clone();
+                        let title = ps.meeting_title.clone();
+                        let notes = ps.meeting_notes.clone();
+                        Box::new(move |_, _, cx| {
+                            let title = title.read(cx).value().to_string();
+                            let notes = notes.read(cx).value().to_string();
+                            Store::dispatch(&s, Action::SaveMeeting { id: id.clone(), title, notes }, cx)
+                        })
+                    }))
+                    .child(kit::secondary_button("generate-notes", "Generate notes", None, state.busy, act(&store, Action::GenerateNotes(id.clone()))))
+                    .child(kit::text_button("export-meeting", "Export Markdown", None, false, act(&store, Action::ExportMeeting { id: id.clone(), copy: false })))
+                    .child(kit::text_button("copy-meeting", "Copy Markdown", None, false, act(&store, Action::ExportMeeting { id: id.clone(), copy: true })))
+                    .child(kit::text_button("copy-meeting-transcript", "Copy transcript", None, false, act(&store, Action::CopyText(ps.meeting_transcript.clone()))))
+                    .child(kit::text_button("delete-meeting", "Delete", None, state.busy, act(&store, Action::DeleteMeeting(id.clone())))),
+            )
+            .child(kit::h2("Transcript").mt(px(18.)))
+            .child(div().mt(px(10.)).p(px(20.)).text_size(px(14.)).line_height(relative(1.75)).child(ps.meeting_transcript.clone()))
+    });
+
+    div()
+        .child(browser)
+        .child(
+            div()
+                .mb(px(22.))
+                .child(div().my(px(12.)).text_size(px(11.)).text_color(rgb(0xb3a090)).child("Ask a specific question or ask about a selected meeting"))
+                .child(
+                    kit::settings_card().mt(px(14.)).child(kit::field(
+                        "Your question",
+                        div().flex().items_center().gap(px(10.)).child(fields::input_el(&ps.history_question).flex_1()).child(kit::secondary_button("submit-history-question", "Ask matches", None, state.busy, {
+                            let s = store.clone();
+                            let input = ps.history_question.clone();
+                            let selected = ps.selected_meeting.clone();
+                            let q = query.clone();
+                            Box::new(move |_, _, cx| {
+                                let question = input.read(cx).value().to_string();
+                                Store::dispatch(&s, Action::AskHistory { id: selected.clone(), question, query: q.clone() }, cx)
+                            })
+                        })),
+                    )),
+                ),
+        )
+        .children(detail)
+}
+
+pub fn context_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<WorkspaceView>) -> Div {
+    let store = view.store.clone();
+    let ps = &view.page_state;
+    let text = fields::textarea_value(&ps.context_text, cx);
+    let dirty = text != state.context_text;
+    let hint = if dirty {
+        "Unsaved changes. Save to use this text with your documents."
+    } else if !state.context_text.trim().is_empty() {
+        "Saved text is included with your documents."
+    } else {
+        "Save text to include it with your documents."
+    };
+    let files: Vec<AnyElement> = state
+        .context_files
+        .iter()
+        .map(|f| {
+            let ext = f.name.rsplit('.').next().unwrap_or("").to_uppercase();
+            let meta = f.error.clone().unwrap_or_else(|| {
+                let size = if f.size < 1024 { format!("{} B", f.size) } else { format!("{} KB", f.size.div_ceil(1024)) };
+                let date = chrono::DateTime::parse_from_rfc3339(&f.added_at).map(|d| d.with_timezone(&chrono::Local).format("%-m/%-d/%Y").to_string()).unwrap_or_default();
+                format!("{size} · Added {date}")
+            });
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .bg(t::file_row())
+                .border_1()
+                .border_color(t::line())
+                .rounded(px(10.))
+                .p(px(15.))
+                .mb(px(9.))
+                .child(div().bg(t::file_icon_bg()).text_color(t::file_icon_text()).rounded(px(7.)).p(px(10.)).text_size(px(10.)).child(ext))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(div().text_size(px(12.)).font_weight(FontWeight(550.)).child(f.name.clone()))
+                        .child(div().mt(px(5.)).text_size(px(11.)).text_color(if f.error.is_some() { t::file_error() } else { t::muted() }).child(meta)),
+                )
+                .child(div().text_size(px(10.)).border_1().border_color(t::badge_border()).bg(t::badge_bg()).text_color(t::badge_text()).rounded(px(6.)).px(px(8.)).py(px(5.)).child(if f.available { "Ready" } else { "Not included" }))
+                .child(kit::text_button(SharedString::from(format!("remove-{}", f.id)), "Remove", None, false, act(&store, Action::RemoveContext(f.id.clone()))).text_size(px(11.)))
+                .into_any_element()
+        })
+        .collect();
+    div()
+        .child(
+            div()
+                .mb(px(30.))
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(div().child(kit::h1("Context library")).child(kit::subtitle("Give your copilot the bigger picture.")))
+                .child(kit::primary_button("add-context", "＋ Add files", None, state.busy, act(&store, Action::AddContext))),
+        )
+        .child(
+            div()
+                .border_1()
+                .border_color(t::line())
+                .bg(rgb(0x2f2d2b))
+                .rounded(px(9.))
+                .px(px(15.))
+                .py(px(12.))
+                .mb(px(20.))
+                .text_size(px(12.))
+                .line_height(relative(1.65))
+                .text_color(t::muted())
+                .child(div().font_weight(FontWeight::BOLD).child("Your references, working together"))
+                .child("Ready documents and saved text provide background for live AI requests. Edit a custom mode to select which documents it uses."),
+        )
+        .child(
+            kit::settings_card()
+                .child(kit::settings_heading("Direct context", Some("Paste background information, project details, or meeting preparation notes.")))
+                .child(kit::field("Your notes", fields::textarea_el(&ps.context_text, 170.)))
+                .child(
+                    div()
+                        .mt(px(12.))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(16.))
+                        .child(div().text_size(px(11.)).text_color(t::muted()).child(hint))
+                        .child(kit::primary_button("save-context-text", "Save text", None, !dirty, act(&store, Action::SaveContextText(text.clone())))),
+                ),
+        )
+        .child(kit::settings_heading(
+            "Documents",
+            Some("PDF, DOCX, PowerPoint (.pptx), text, Markdown, CSV, JSON, and source code · 20 MB per file · 120,000 characters across all context. Readable text is saved locally at import. Remove and re-add a document to update it. PowerPoint imports slide text in presentation order; images and speaker notes are excluded. Scanned PDFs require OCR."),
+        ))
+        .when(state.context_files.is_empty(), |d| {
+            d.child(
+                div()
+                    .border_1()
+                    .border_dashed()
+                    .border_color(rgb(0x5b534d))
+                    .rounded(px(12.))
+                    .px(px(20.))
+                    .py(px(32.))
+                    .bg(rgb(0x2d2a28))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .child(div().mb(px(14.)).text_size(px(30.)).text_color(rgb(0xa79c93)).child("▤"))
+                    .child(kit::h2("Add your reference documents"))
+                    .child(div().my(px(12.)).text_size(px(12.)).line_height(relative(1.7)).text_color(t::muted()).child("Choose multiple files, including different formats, to use together."))
+                    .child(kit::secondary_button("add-context-empty", "Choose files", None, state.busy, act(&store, Action::AddContext)))
+                    .child(div().mt(px(16.)).text_size(px(11.)).text_color(rgb(0x8d837b)).child("Removing a document leaves the original file intact.")),
+            )
+        })
+        .children(files)
+}
+
+pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<WorkspaceView>) -> Div {
+    let store = view.store.clone();
+    let entity = cx.entity();
+    let ps = &view.page_state;
+    let previewing = ps.previewing_mode.clone().unwrap_or_else(|| state.selected_mode.clone());
+    let preview = state.modes.iter().find(|m| m.id == previewing).cloned().or_else(|| state.active_mode().cloned());
+    let mut nav: Vec<AnyElement> = Vec::new();
+    let mut last_group: Option<Option<String>> = None;
+    for mode in &state.modes {
+        let group = if mode.built_in { mode.group.clone() } else { Some("Custom".to_string()) };
+        if last_group.as_ref() != Some(&group) {
+            if let Some(g) = &group {
+                nav.push(div().text_size(px(10.)).text_color(rgb(0x96897e)).px(px(10.)).pt(px(19.)).pb(px(7.)).child(g.to_uppercase()).into_any_element());
+            }
+            last_group = Some(group);
+        }
+        let id = mode.id.clone();
+        let selected = mode.id == previewing;
+        let e = entity.clone();
+        nav.push(
+            div()
+                .id(SharedString::from(format!("mode-{}", mode.id)))
+                .rounded(px(9.))
+                .px(px(10.))
+                .py(px(12.))
+                .text_size(px(12.))
+                .line_height(relative(1.5))
+                .text_color(if selected { white().into() } else { rgb(0xbcb1a8) })
+                .when(selected, |d| d.bg(rgb(0x3b3530)))
+                .hover(|s| s.bg(rgb(0x3b3530)).text_color(white()))
+                .cursor_pointer()
+                .on_click(move |_, _, cx| {
+                    e.update(cx, |v, cx| {
+                        v.page_state.previewing_mode = Some(id.clone());
+                        v.page_state.editing_mode = None;
+                        cx.notify();
+                    })
+                })
+                .child(mode.title.clone())
+                .into_any_element(),
+        );
+    }
+    let active_title = state.active_mode().map(|m| m.title.clone()).unwrap_or_default();
+    let detail = preview.map(|mode| {
+        let editing = ps.editing_mode.is_some();
+        let is_active = mode.id == state.selected_mode;
+        let id = mode.id.clone();
+        let e = entity.clone();
+        div()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .mb(px(18.))
+                    .child(div().text_size(px(22.)).font_weight(FontWeight::SEMIBOLD).child(if editing { fields::input_value(&ps.mode_name, cx) } else { mode.title.clone() }))
+                    .child(div().text_size(px(8.)).text_color(rgb(0x948578)).child("CUSTOM INSTRUCTIONS")),
+            )
+            .when_some(mode.description.clone(), |d, desc| d.child(div().mb(px(13.)).text_size(px(12.)).line_height(relative(1.8)).text_color(rgb(0xb9a99c)).child(desc)))
+            .when(!editing, |d| {
+                d.child(div().mb(px(25.)).text_size(px(12.)).line_height(relative(1.8)).text_color(t::muted()).child(mode.instructions.clone())).child(
+                    div()
+                        .flex()
+                        .gap(px(10.))
+                        .child(kit::primary_button("mode-use", if is_active { "Active" } else { "Use this mode" }, None, is_active, act(&store, Action::ChooseMode(id.clone()))))
+                        .child(kit::secondary_button("mode-customize", if mode.built_in { "Customize mode" } else { "Edit mode" }, None, false, {
+                            let mode = mode.clone();
+                            Box::new(move |_, window, cx| {
+                                let mode = mode.clone();
+                                e.update(cx, |v, cx| {
+                                    let title = if mode.built_in { format!("{} copy", mode.title) } else { mode.title.clone() };
+                                    v.page_state.mode_name.update(cx, |i, cx| i.set_value(title, window, cx));
+                                    v.page_state.mode_instructions.update(cx, |i, cx| i.set_value(mode.instructions.clone(), window, cx));
+                                    v.page_state.editing_mode = Some(if mode.built_in { None } else { Some(mode.id.clone()) });
+                                    cx.notify();
+                                })
+                            })
+                        })),
+                )
+            })
+            .when(editing, |d| {
+                let editing_id = ps.editing_mode.clone().flatten();
+                let name = ps.mode_name.clone();
+                let instructions = ps.mode_instructions.clone();
+                let s = store.clone();
+                let e2 = entity.clone();
+                let e3 = entity.clone();
+                d.child(kit::field("Mode name", fields::input_el(&ps.mode_name)).mb(px(17.)))
+                    .child(kit::field("Meeting context", fields::textarea_el(&ps.mode_instructions, 190.)).mb(px(17.)))
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(10.))
+                            .py(px(14.))
+                            .border_t_1()
+                            .border_color(t::line())
+                            .child(kit::secondary_button("mode-save", "Save and activate", None, state.busy, {
+                                let editing_id = editing_id.clone();
+                                Box::new(move |_, _, cx| {
+                                    let title = name.read(cx).value().to_string();
+                                    let body = instructions.read(cx).value().to_string();
+                                    Store::dispatch(&s, Action::SaveMode { id: editing_id.clone(), title, instructions: body }, cx);
+                                    e2.update(cx, |v, cx| {
+                                        v.page_state.editing_mode = None;
+                                        cx.notify()
+                                    });
+                                })
+                            }))
+                            .child(kit::text_button("mode-cancel", "Cancel", None, false, Box::new(move |_, _, cx| {
+                                e3.update(cx, |v, cx| {
+                                    v.page_state.editing_mode = None;
+                                    cx.notify()
+                                })
+                            })))
+                            .when_some(editing_id.clone(), |d, id| d.child(kit::text_button("mode-delete", "Delete mode", None, false, act(&store, Action::DeleteMode(id))))),
+                    )
+            })
+    });
+    div()
+        .child(
+            div()
+                .mb(px(30.))
+                .child(kit::h1("Modes"))
+                .child(kit::subtitle("Tailor your copilot with instructions and reference files. Preview a mode, then activate it when you’re ready.")),
+        )
+        .child(
+            div()
+                .flex()
+                .gap(px(28.))
+                .min_h(px(480.))
+                .child(
+                    div()
+                        .w(px(205.))
+                        .flex_none()
+                        .border_r_1()
+                        .border_color(t::line())
+                        .pr(px(16.))
+                        .child(kit::text_button("create-mode", "＋ New mode", None, false, {
+                            let e = entity.clone();
+                            Box::new(move |_, window, cx| {
+                                e.update(cx, |v, cx| {
+                                    v.page_state.mode_name.update(cx, |i, cx| i.set_value("", window, cx));
+                                    v.page_state.mode_instructions.update(cx, |i, cx| i.set_value("", window, cx));
+                                    v.page_state.editing_mode = Some(None);
+                                    cx.notify();
+                                })
+                            })
+                        }))
+                        .child(div().mt(px(18.)).flex().flex_col().gap(px(4.)).children(nav)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .children(detail)
+                        .child(
+                            div()
+                                .border_t_1()
+                                .border_color(t::line())
+                                .mt(px(26.))
+                                .py(px(18.))
+                                .text_size(px(12.))
+                                .text_color(rgb(0xd1c1b4))
+                                .child(format!("Using {active_title}"))
+                                .child(div().mt(px(7.)).text_size(px(11.)).text_color(rgb(0x978778)).child("Active modes guide your conversations.")),
+                        ),
+                ),
+        )
+}

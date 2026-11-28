@@ -1,0 +1,126 @@
+//! Keyboard shortcuts: the shortcut table from `src/settings-config.ts`, in-window
+//! matching (`attachLocalShortcuts` in `src/main.ts:348`) and the Windows rule that
+//! keeps everyday Ctrl combinations system-wide only while the overlay is visible.
+use copilot_core::settings::normalize_shortcut;
+use copilot_core::Platform;
+use gpui_kit::Keystroke;
+
+use crate::controller::Action;
+
+/// Every shortcut setting, in the original order.
+pub const SHORTCUT_KEYS: &[&str] = &[
+    "HOTKEY",
+    "SCREENSHOT_HOTKEY",
+    "FULL_SCREENSHOT_HOTKEY",
+    "STEALTH_HOTKEY",
+    "OVERLAY_TOGGLE_HOTKEY",
+    "OVERLAY_LEFT_HOTKEY",
+    "OVERLAY_RIGHT_HOTKEY",
+    "OVERLAY_UP_HOTKEY",
+    "OVERLAY_DOWN_HOTKEY",
+    "OVERLAY_SCROLL_UP_HOTKEY",
+    "OVERLAY_SCROLL_DOWN_HOTKEY",
+    "OVERLAY_OPACITY_DOWN_HOTKEY",
+    "OVERLAY_OPACITY_UP_HOTKEY",
+    "OVERLAY_RESET_HOTKEY",
+    "SCREEN_ASSIST_HOTKEY",
+    "CLEAR_CHAT_HOTKEY",
+    "SETTINGS_HOTKEY",
+];
+
+/// `hotkeyHandlers` in `src/main.ts:321`.
+pub fn action_for(key: &str) -> Option<Action> {
+    Some(match key {
+        "HOTKEY" => Action::SessionHotkey,
+        "SCREENSHOT_HOTKEY" => Action::Screenshot,
+        "FULL_SCREENSHOT_HOTKEY" => Action::FullScreenshot,
+        "STEALTH_HOTKEY" => Action::ToggleStealth,
+        "OVERLAY_TOGGLE_HOTKEY" => Action::ToggleOverlay,
+        "OVERLAY_LEFT_HOTKEY" => Action::MoveOverlay(-40, 0),
+        "OVERLAY_RIGHT_HOTKEY" => Action::MoveOverlay(40, 0),
+        "OVERLAY_UP_HOTKEY" => Action::MoveOverlay(0, -40),
+        "OVERLAY_DOWN_HOTKEY" => Action::MoveOverlay(0, 40),
+        "OVERLAY_SCROLL_UP_HOTKEY" => Action::ScrollOverlay(-160.),
+        "OVERLAY_SCROLL_DOWN_HOTKEY" => Action::ScrollOverlay(160.),
+        "OVERLAY_OPACITY_DOWN_HOTKEY" => Action::OverlayOpacity(-0.1),
+        "OVERLAY_OPACITY_UP_HOTKEY" => Action::OverlayOpacity(0.1),
+        "OVERLAY_RESET_HOTKEY" => Action::ResetOverlay,
+        "SCREEN_ASSIST_HOTKEY" => Action::AskShortcut,
+        "CLEAR_CHAT_HOTKEY" => Action::NewChatShortcut,
+        "SETTINGS_HOTKEY" => Action::OpenPage(crate::model::Page::Settings),
+        _ => return None,
+    })
+}
+
+/// The normalized accelerator for a key press inside one of our windows, or `None`
+/// when no Ctrl, Alt or Windows modifier is held (`attachLocalShortcuts`).
+pub fn keystroke_accelerator(keystroke: &Keystroke) -> Option<String> {
+    let m = &keystroke.modifiers;
+    if !(m.control || m.alt || m.platform) {
+        return None;
+    }
+    let mut parts = Vec::new();
+    if m.platform {
+        parts.push("super");
+    }
+    if m.control {
+        parts.push("ctrl");
+    }
+    if m.alt {
+        parts.push("alt");
+    }
+    if m.shift {
+        parts.push("shift");
+    }
+    let key = match keystroke.key.as_str() {
+        // Shift turns a backslash into a pipe on common layouts.
+        "|" => "\\",
+        "+" => "=",
+        "_" => "-",
+        ")" => "0",
+        k => k,
+    }
+    .to_string();
+    let joined = parts.iter().map(|s| s.to_string()).chain(std::iter::once(key)).collect::<Vec<_>>().join("+");
+    Some(normalize_shortcut(&joined, Platform::Win32))
+}
+
+/// The setting whose binding matches a key press.
+pub fn match_binding<'a>(accelerator: &str, bindings: impl Iterator<Item = (&'a str, &'a str)>) -> Option<&'a str> {
+    bindings
+        .filter(|(_, value)| !value.trim().is_empty())
+        .find(|(_, value)| normalize_shortcut(value, Platform::Win32) == accelerator)
+        .map(|(key, _)| key)
+}
+
+/// Ctrl combinations that other Windows apps rely on (send, refresh, settings, word
+/// navigation). They are registered system-wide only while the overlay is visible.
+pub fn is_contextual(accelerator: &str) -> bool {
+    let normalized = normalize_shortcut(accelerator, Platform::Win32);
+    let parts: Vec<&str> = normalized.split('+').collect();
+    let Some((key, mods)) = parts.split_last() else { return false };
+    let ctrl_only = mods.contains(&"ctrl") && !mods.contains(&"alt") && !mods.contains(&"super");
+    ctrl_only && matches!(*key, "enter" | "r" | "," | "left" | "right" | "up" | "down")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_ctrl_combinations_are_contextual() {
+        for value in ["CommandOrControl+Enter", "CommandOrControl+R", "CommandOrControl+,", "CommandOrControl+Left", "CommandOrControl+Shift+Down"] {
+            assert!(is_contextual(value), "{value}");
+        }
+        for value in ["CommandOrControl+Shift+\\", "CommandOrControl+\\", "Alt+Shift+Space", "Alt+Ctrl+Space", "Alt+Shift+S", "Alt+Shift+="] {
+            assert!(!is_contextual(value), "{value}");
+        }
+    }
+
+    #[test]
+    fn every_shortcut_has_an_action() {
+        for key in SHORTCUT_KEYS {
+            assert!(action_for(key).is_some(), "{key}");
+        }
+    }
+}

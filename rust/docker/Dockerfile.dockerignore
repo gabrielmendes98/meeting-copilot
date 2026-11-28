@@ -1,0 +1,7 @@
+# The build context is rust/, which also holds multi-gigabyte target directories.
+# BuildKit reads this file because it sits next to the Dockerfile; send only what the image needs.
+*
+!Cargo.lock
+!crates/mock/
+!docker/workspace.toml
+crates/mock/target/

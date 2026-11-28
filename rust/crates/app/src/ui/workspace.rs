@@ -1,0 +1,963 @@
+//! The workspace window: `src/application/index.html`, `app.css`, `app.js`, `workflows.js`.
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use crate::controller::{Action, Store, StoreEvent};
+use crate::model::{AppState, Page};
+use crate::theme as t;
+use crate::ui::fields::{self, Opt, SelectBox};
+use crate::ui::kit::{self, noop};
+use crate::ui::pages;
+
+pub const SHORTCUT_FIELDS: &[(&str, &str)] = &[
+    ("HOTKEY", "Start or end session"),
+    ("SCREEN_ASSIST_HOTKEY", "Ask about your screen or audio"),
+    ("CLEAR_CHAT_HOTKEY", "Start a new chat"),
+    ("SETTINGS_HOTKEY", "Open settings"),
+    ("SCREENSHOT_HOTKEY", "Region screenshot"),
+    ("FULL_SCREENSHOT_HOTKEY", "Full screenshot"),
+    ("STEALTH_HOTKEY", "Toggle stealth / restore app"),
+];
+
+pub const OVERLAY_SHORTCUT_FIELDS: &[(&str, &str)] = &[
+    ("OVERLAY_TOGGLE_HOTKEY", "Show / hide overlay"),
+    ("OVERLAY_RESET_HOTKEY", "Center / reset opacity"),
+    ("OVERLAY_LEFT_HOTKEY", "Move left"),
+    ("OVERLAY_RIGHT_HOTKEY", "Move right"),
+    ("OVERLAY_UP_HOTKEY", "Move up"),
+    ("OVERLAY_DOWN_HOTKEY", "Move down"),
+    ("OVERLAY_SCROLL_UP_HOTKEY", "Scroll reply up"),
+    ("OVERLAY_SCROLL_DOWN_HOTKEY", "Scroll reply down"),
+    ("OVERLAY_OPACITY_DOWN_HOTKEY", "Decrease opacity"),
+    ("OVERLAY_OPACITY_UP_HOTKEY", "Increase opacity"),
+];
+
+/// `agentModels` in `src/application/app.js:5-21`.
+pub fn agent_models(provider: &str) -> Vec<(&'static str, &'static str, Option<&'static str>)> {
+    match provider {
+        "cursor" => vec![
+            ("composer-2.5", "Composer 2.5 (Default)", Some("Uses Composer through your Cursor API account.")),
+            ("auto", "Automatic", Some("Lets Cursor choose an available model for the request.")),
+        ],
+        _ => vec![
+            ("gpt-6.2-sol", "GPT-6.2 Sol · Recommended", Some("A strong starting point for meeting help, follow-ups, and technical questions. Uses low reasoning effort for live assistance.")),
+            ("gpt-6.1-terra", "GPT-6.1 Terra · Screenshots & visual reasoning", Some("Designed for understanding screenshots, diagrams, and visual context. Uses low reasoning effort for live assistance.")),
+            ("gpt-6-luna", "GPT-6 Luna · Lower cost", Some("Efficient for focused questions, short summaries, and routine meeting help. Uses low reasoning effort.")),
+            ("gpt-6.2-astra", "GPT-6.2 Astra · Complex questions", Some("The most capable option for demanding reasoning and system design. Uses medium reasoning effort; expect higher cost and potentially longer waits.")),
+            ("gpt-5.4-mini", "GPT-5.4 mini · Efficient coding & vision", Some("An efficient option for code and screenshot questions, with reasoning disabled for quick responses.")),
+            ("gpt-4.1-mini", "GPT-4.1 mini (Default)", None),
+            ("gpt-4.1", "GPT-4.1", None),
+            ("gpt-4o-mini", "GPT-4o mini", None),
+            ("gpt-4o", "GPT-4o", None),
+        ],
+    }
+}
+
+pub fn model_options(provider: &str) -> Vec<Opt> {
+    let mut opts: Vec<Opt> = agent_models(provider).into_iter().map(|(id, name, _)| Opt::new(id, name)).collect();
+    opts.push(Opt::new("__custom__", "Custom model…"));
+    opts
+}
+
+/// `updateCustomModelField` hint text.
+pub fn model_hint(provider: &str, model: &str) -> String {
+    let custom = model == "__custom__";
+    let hint = agent_models(provider).into_iter().find(|(id, _, _)| *id == model).and_then(|(_, _, h)| h);
+    format!(
+        "{} Availability depends on your API account. Your current selection is preserved until you save.",
+        hint.unwrap_or(if custom { "Enter a model ID supported by your provider." } else { "An existing model option; newer recommended choices are also available." })
+    )
+}
+
+pub struct SettingsForm {
+    pub provider: SelectBox,
+    pub model: SelectBox,
+    pub custom_model: Entity<InputState>,
+    pub agent_key: Entity<InputState>,
+    pub stt_provider: SelectBox,
+    pub audio_source: SelectBox,
+    pub meeting_language: SelectBox,
+    pub output_language: SelectBox,
+    pub stt_key: Entity<InputState>,
+    pub shortcuts: Vec<(&'static str, &'static str, Entity<InputState>)>,
+    pub opacity: Entity<InputState>,
+    pub display: SelectBox,
+    pub auto_launch: SelectBox,
+    pub saving: bool,
+}
+
+pub struct WorkspaceView {
+    pub store: Entity<Store>,
+    pub view: WeakEntity<WorkspaceView>,
+    pub question: Entity<TextareaState>,
+    pub mode_select: SelectBox,
+    pub settings: SettingsForm,
+    pub page_state: pages::PageState,
+    pub main_scroll: ScrollHandle,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl WorkspaceView {
+    pub fn new(store: Entity<Store>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let state = store.read(cx).state.clone();
+        let question = fields::new_textarea("", "Ask anything about your screen or conversation…", window, cx);
+        let mode_select = fields::new_select(mode_options(&state), &state.selected_mode, window, cx);
+        let settings = Self::build_settings(&state, window, cx);
+        let page_state = pages::PageState::new(&state, window, cx);
+        let mut subs = vec![
+            cx.observe(&store, |_, _, cx| cx.notify()),
+            cx.subscribe_in(&store, window, |this, _, event: &StoreEvent, window, cx| match event {
+                StoreEvent::ChatDone { question, ok: true } => {
+                    if fields::textarea_value(&this.question, cx) == *question {
+                        this.question.update(cx, |q, cx| q.set_value("", window, cx));
+                    }
+                }
+                StoreEvent::NewChat => this.question.update(cx, |q, cx| q.set_value("", window, cx)),
+                StoreEvent::OpenPage(_) => this.main_scroll.set_offset(point(px(0.), px(0.))),
+                StoreEvent::AskShortcut => this.submit_question(window, cx),
+                StoreEvent::SettingsSaved => this.reload_settings(window, cx),
+                StoreEvent::MeetingOpened { id, title, notes, transcript } => {
+                    let ps = &mut this.page_state;
+                    ps.selected_meeting = Some(id.clone());
+                    ps.meeting_transcript = transcript.clone();
+                    let (title, notes) = (title.clone(), notes.clone());
+                    ps.meeting_title.update(cx, |i, cx| i.set_value(title, window, cx));
+                    ps.meeting_notes.update(cx, |i, cx| i.set_value(notes, window, cx));
+                    cx.notify();
+                }
+                StoreEvent::MeetingClosed => {
+                    this.page_state.selected_meeting = None;
+                    cx.notify();
+                }
+                StoreEvent::HistoryAnswer(answer) => {
+                    this.page_state.history_answer = Some(answer.clone());
+                    cx.notify();
+                }
+                StoreEvent::ContextTextSaved(text) => {
+                    let text = text.clone();
+                    this.page_state.context_text.update(cx, |i, cx| i.set_value(text, window, cx));
+                }
+                _ => {}
+            }),
+        ];
+        subs.push(cx.subscribe_in(&mode_select, window, |this, select, _: &gpui_kit::component::select::SelectEvent<Vec<Opt>>, _, cx| {
+            let id = fields::select_value(select, cx);
+            if !id.is_empty() {
+                Store::dispatch(&this.store, Action::ChooseMode(id), cx);
+            }
+        }));
+        let provider = settings.provider.clone();
+        subs.push(cx.subscribe_in(&provider, window, |this, select, _: &gpui_kit::component::select::SelectEvent<Vec<Opt>>, window, cx| {
+            let provider = fields::select_value(select, cx);
+            let model = this.store.read(cx).state.setting("AGENT_MODEL");
+            let known = agent_models(&provider).iter().any(|(id, _, _)| *id == model);
+            let choice = if known { model } else { agent_models(&provider)[0].0.to_string() };
+            fields::set_select(&this.settings.model, Some(model_options(&provider)), &choice, window, cx);
+            cx.notify();
+        }));
+        for select in [&settings.model, &settings.stt_provider] {
+            subs.push(cx.subscribe_in(select, window, |_, _, _: &gpui_kit::component::select::SelectEvent<Vec<Opt>>, _, cx| cx.notify()));
+        }
+        Self { store, view: cx.entity().downgrade(), question, mode_select, settings, page_state, main_scroll: ScrollHandle::new(), _subscriptions: subs }
+    }
+
+    fn build_settings(state: &AppState, window: &mut Window, cx: &mut App) -> SettingsForm {
+        let v = |k: &str| state.setting(k);
+        let provider = v("AGENT_PROVIDER");
+        let model = v("AGENT_MODEL");
+        let known = agent_models(&provider).iter().any(|(id, _, _)| *id == model);
+        let languages: Vec<Opt> = state.languages.iter().map(|(code, name)| Opt::new(code.clone(), name.clone())).collect();
+        let mut displays = vec![Opt::new("primary", "Primary display"), Opt::new("cursor", "Display under cursor")];
+        displays.extend(state.displays.iter().map(|(id, label)| Opt::new(id.clone(), label.clone())));
+        let saved_display = v("OVERLAY_DISPLAY");
+        if !displays.iter().any(|o| o.value.as_ref() == saved_display) {
+            displays.push(Opt::new(saved_display.clone(), "Disconnected display"));
+        }
+        SettingsForm {
+            provider: fields::new_select(vec![Opt::new("openai", "OpenAI"), Opt::new("cursor", "Cursor")], &provider, window, cx),
+            model: fields::new_select(model_options(&provider), if known { &model } else { "__custom__" }, window, cx),
+            custom_model: fields::new_input(if known { "" } else { &model }, "Enter a model ID supported by the provider", false, window, cx),
+            agent_key: fields::new_input("", "Enter your agent API key", true, window, cx),
+            stt_provider: fields::new_select(
+                vec![
+                    Opt::new("macos", "On-device · Not available on Windows yet"),
+                    Opt::new("openai", "OpenAI · Cloud"),
+                    Opt::new("groq", "Groq · Cloud"),
+                    Opt::new("auto", "Automatic · Based on available API key"),
+                ],
+                &v("STT_PROVIDER"),
+                window,
+                cx,
+            ),
+            audio_source: fields::new_select(
+                vec![Opt::new("system", "System audio"), Opt::new("microphone", "Microphone"), Opt::new("both", "System audio and microphone")],
+                &v("AUDIO_SOURCE"),
+                window,
+                cx,
+            ),
+            meeting_language: fields::new_select(languages.clone(), &v("MEETING_AUDIO_LANGUAGE"), window, cx),
+            output_language: fields::new_select(languages, &v("OUTPUT_LANGUAGE"), window, cx),
+            stt_key: fields::new_input("", "Enter your transcription API key", true, window, cx),
+            shortcuts: SHORTCUT_FIELDS
+                .iter()
+                .chain(OVERLAY_SHORTCUT_FIELDS)
+                .map(|(key, label)| (*key, *label, fields::new_input(&v(key), "", false, window, cx)))
+                .collect(),
+            opacity: fields::new_input(&v("OVERLAY_OPACITY"), "", false, window, cx),
+            display: fields::new_select(displays, &saved_display, window, cx),
+            auto_launch: fields::new_select(vec![Opt::new("off", "Off"), Opt::new("on", "On")], &v("AUTO_LAUNCH"), window, cx),
+            saving: false,
+        }
+    }
+
+    /// Re-fill the form from saved settings (`populateSettings`).
+    pub fn reload_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let state = self.store.read(cx).state.clone();
+        self.settings = Self::build_settings(&state, window, cx);
+        cx.notify();
+    }
+
+    /// The form values as the settings map sent to `save_settings`.
+    pub fn settings_input(&self, cx: &App) -> Vec<(String, String)> {
+        let f = &self.settings;
+        let model = fields::select_value(&f.model, cx);
+        let model = if model == "__custom__" { fields::input_value(&f.custom_model, cx) } else { model };
+        let mut out = vec![
+            ("AGENT_PROVIDER".to_string(), fields::select_value(&f.provider, cx)),
+            ("AGENT_MODEL".to_string(), model),
+            ("AGENT_API_KEY".to_string(), fields::input_value(&f.agent_key, cx)),
+            ("STT_PROVIDER".to_string(), fields::select_value(&f.stt_provider, cx)),
+            ("AUDIO_SOURCE".to_string(), fields::select_value(&f.audio_source, cx)),
+            ("MEETING_AUDIO_LANGUAGE".to_string(), fields::select_value(&f.meeting_language, cx)),
+            ("OUTPUT_LANGUAGE".to_string(), fields::select_value(&f.output_language, cx)),
+            ("STT_PROVIDER_API_KEY".to_string(), fields::input_value(&f.stt_key, cx)),
+            ("OVERLAY_OPACITY".to_string(), fields::input_value(&f.opacity, cx)),
+            ("OVERLAY_DISPLAY".to_string(), fields::select_value(&f.display, cx)),
+            ("AUTO_LAUNCH".to_string(), fields::select_value(&f.auto_launch, cx)),
+        ];
+        for (key, _, input) in &f.shortcuts {
+            out.push((key.to_string(), fields::input_value(input, cx)));
+        }
+        out
+    }
+
+    pub fn submit_question(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let question = fields::textarea_value(&self.question, cx);
+        let state = &self.store.read(cx).state;
+        let screen = state.use_screen_context;
+        if question.trim().is_empty() && !screen && state.session_started_at.is_none() {
+            self.question.update(cx, |q, cx| q.focus(window, cx));
+            return;
+        }
+        Store::dispatch(&self.store, Action::Chat { question, screen, smart: false }, cx);
+    }
+
+    fn act(&self, action: Action) -> kit::Click {
+        let store = self.store.clone();
+        Box::new(move |_, _, cx| Store::dispatch(&store, action.clone(), cx))
+    }
+
+    fn sidebar(&self, state: &AppState) -> impl IntoElement {
+        let nav = |id: &'static str, icon: &'static str, label: &'static str, page: Page, count: Option<usize>| {
+            let active = state.page == page;
+            let store = self.store.clone();
+            div()
+                .id(id)
+                .flex()
+                .items_center()
+                .gap(px(11.))
+                .px(px(13.))
+                .py(px(12.))
+                .rounded(px(10.))
+                .text_size(px(13.))
+                .font_weight(FontWeight::MEDIUM)
+                .cursor_pointer()
+                .text_color(if active { white() } else { t::nav_text().into() })
+                .when(active, |d| {
+                    d.bg(t::line()).shadow(vec![BoxShadow { color: rgba(0x514a4655).into(), offset: point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(1.), inset: true }])
+                })
+                .when(!active, |d| d.hover(|s| s.bg(t::nav_hover())))
+                .on_click(move |_, _, cx| Store::dispatch(&store, Action::OpenPage(page), cx))
+                .child(div().w(px(22.)).font_family("Segoe UI Symbol").text_size(px(20.)).text_color(t::nav_icon()).child(icon))
+                .child(label)
+                .when_some(count, |d, n| {
+                    d.child(div().ml_auto().bg(t::count_bg()).text_color(t::count_text()).rounded(px(5.)).px(px(6.)).py(px(2.)).text_size(px(10.)).child(n.to_string()))
+                })
+        };
+        let status = if state.busy {
+            "Copilot is working"
+        } else if state.listening {
+            if state.live { "Listening to your meeting" } else { "Recording your meeting" }
+        } else {
+            "Ready when you are"
+        };
+        div()
+            .w(px(224.))
+            .flex_none()
+            .h_full()
+            .bg(t::sidebar())
+            .border_r_1()
+            .border_color(t::line())
+            .pt(px(66.))
+            .px(px(16.))
+            .pb(px(20.))
+            .flex()
+            .flex_col()
+            .window_control_area(WindowControlArea::Drag)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .px(px(8.))
+                    .pb(px(28.))
+                    .child(img(crate::assets::app_icon()).size(px(34.)))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("Meeting Copilot")
+                            .child(div().mt(px(5.)).text_size(px(11.)).font_weight(FontWeight::NORMAL).text_color(t::muted()).child("Your personal copilot")),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(nav("nav-meeting", "◉", "Meeting", Page::Meeting, None))
+                    .child(nav("nav-transcript", "✎", "Transcript", Page::Transcript, None))
+                    .child(nav("nav-history", "◷", "History", Page::History, None))
+                    .child(nav("nav-context", "▤", "Context library", Page::Context, Some(state.context_files.len())))
+                    .child(div().text_size(px(10.)).text_color(t::nav_label()).pt(px(24.)).px(px(12.)).pb(px(8.)).child("PERSONALIZE"))
+                    .child(nav("nav-modes", "▦", "Modes", Page::Modes, None))
+                    .child(nav("nav-settings", "⚙", "Settings", Page::Settings, None)),
+            )
+            .child(
+                div()
+                    .mt_auto()
+                    .pt(px(18.))
+                    .px(px(8.))
+                    .border_t_1()
+                    .border_color(t::line())
+                    .text_size(px(11.))
+                    .text_color(t::footer_text())
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .child(div().size(px(6.)).mr(px(7.)).rounded_full().bg(if state.listening { t::dot_listening() } else { t::dot_ready() }))
+                            .child(status),
+                    )
+                    .child(div().mt(px(8.)).text_size(px(10.)).text_color(t::footer_small()).child("Available from your system tray, too.")),
+            )
+    }
+
+    fn titlebar(&self, state: &AppState) -> impl IntoElement {
+        let caption = |id: &'static str, glyph: &'static str, area: WindowControlArea, close: bool| {
+            div()
+                .id(id)
+                .w(px(46.))
+                .h(px(32.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(10.))
+                .text_color(t::privacy_label())
+                .window_control_area(area)
+                .hover(move |s| if close { s.bg(rgb(0xc42b1c)).text_color(white()) } else { s.bg(rgba(0xffffff12)) })
+                .child(glyph)
+        };
+        div()
+            .h(px(60.))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_between()
+            .pl(px(30.))
+            .bg(rgba(0x272525f5))
+            .text_size(px(15.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(t::titlebar_text())
+            .window_control_area(WindowControlArea::Drag)
+            .child(state.page.title())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .h_full()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(7.))
+                            .mr(px(30.))
+                            .text_size(px(11.))
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(t::privacy_label())
+                            .child(img(crate::assets::app_icon()).size(px(18.)))
+                            .child("Meeting Copilot"),
+                    )
+                    .when(!crate::shots::active(), |d| {
+                        d.child(
+                            div()
+                                .flex()
+                                .self_start()
+                                .child(caption("min", "─", WindowControlArea::Min, false))
+                                .child(caption("max", "☐", WindowControlArea::Max, false))
+                                .child(caption("close", "✕", WindowControlArea::Close, true)),
+                        )
+                    }),
+            )
+    }
+
+    fn meeting_page(&mut self, state: &AppState, cx: &mut Context<Self>) -> Div {
+        let shortcut = |key: &str| Some(kit::shortcut_label(&state.setting(key)));
+        let listening = state.listening;
+        let busy = state.busy;
+        let (title, description) = if listening {
+            if state.live {
+                ("Listening to the conversation", "Ask for help at any point. Listening continues.")
+            } else {
+                ("Recording a meeting clip", "Choose an action to stop and transcribe this clip.")
+            }
+        } else {
+            ("Ready for your next meeting", "Capture the conversation from your meeting app.")
+        };
+        let capture_label = if listening {
+            if state.live { "End session" } else { "Stop recording" }
+        } else if state.session_started_at.is_some() {
+            "Resume audio"
+        } else {
+            "Listen"
+        };
+        let is_error = state.overlay.status == crate::model::Status::Error;
+        let reply_text = if is_error {
+            state.overlay.text.clone()
+        } else if busy && !state.overlay.text.is_empty() {
+            state.overlay.text.clone()
+        } else {
+            state.latest_reply.clone()
+        };
+        let heading = if is_error {
+            "Something needs attention"
+        } else if busy {
+            "Your copilot is working…"
+        } else {
+            "Your copilot’s response"
+        };
+        let mode = state.active_mode().cloned();
+        let has_code = state.latest_reply.contains("```");
+
+        let waveform = div()
+            .size(px(38.))
+            .flex_none()
+            .flex()
+            .gap(px(3.))
+            .items_center()
+            .justify_center()
+            .bg(t::waveform_bg())
+            .rounded(px(10.))
+            .children([10., 18., 25., 18., 10., 25., 10.].map(|h| div().w(px(2.)).h(px(h)).rounded(px(2.)).bg(t::waveform_bar())));
+
+        let session_card = div()
+            .border_1()
+            .border_color(t::line())
+            .bg(t::card())
+            .rounded(px(13.))
+            .px(px(20.))
+            .py(px(19.))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(16.))
+            .mb(px(18.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(15.))
+                    .child(waveform)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(kit::h2(title))
+                            .child(div().mt(px(6.)).text_size(px(12.)).line_height(relative(1.5)).text_color(t::muted()).child(description)),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .when_some(state.clock(), |d, c| d.child(div().text_size(px(14.)).child(c)))
+                    .when(state.session_started_at.is_some(), |d| {
+                        d.child(if listening {
+                            kit::secondary_button("pause-session", "Pause audio", None, busy, self.act(Action::Pause))
+                        } else {
+                            kit::secondary_button("end-session", "End session", None, busy, self.act(Action::EndSession))
+                        })
+                    })
+                    .child(kit::primary_button("capture", capture_label, shortcut("HOTKEY"), busy, self.act(Action::Capture))),
+            );
+
+        let conversation = (!state.conversation.is_empty()).then(|| {
+            // `.conversation` is an <ol> with the default 1em (14 px) block margins.
+            div().flex().flex_col().mt(px(4.)).mb(px(14.)).children(state.conversation.iter().map(|turn| {
+                div()
+                    .border_t_1()
+                    .border_color(t::line())
+                    .pt(px(12.))
+                    .child(div().line_height(px(18.6)).text_size(px(12.)).font_weight(FontWeight::BOLD).text_color(t::conversation_q()).child(turn.question.clone()))
+                    .child(div().mt(px(7.)).mb(px(12.)).text_size(px(13.)).line_height(relative(1.7)).child(turn.answer.clone()))
+            }))
+        });
+
+        let store = self.store.clone();
+        let screen_on = state.use_screen_context;
+        let ask_card = kit::settings_card()
+            .child(
+                div()
+                    .py(px(15.))
+                    .border_b_1()
+                    .border_color(t::line())
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(div().text_size(px(13.)).font_weight(FontWeight(550.)).child("Ask AI"))
+                    .child(kit::text_button("clear-chat", "New chat", shortcut("CLEAR_CHAT_HOTKEY"), false, self.act(Action::NewChat))),
+            )
+            .child(
+                div()
+                    .my(px(16.))
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child("Mode")
+                            .child(div().w(px(160.)).child(fields::select_sized(&self.mode_select, 32., 10.))),
+                    )
+                    .child(kit::text_button("new-mode", "New mode", None, false, self.act(Action::OpenPage(Page::Modes))))
+                    .child(kit::text_button(
+                        "edit-mode",
+                        if mode.as_ref().is_some_and(|m| !m.built_in) { "Edit mode" } else { "Customize mode" },
+                        None,
+                        false,
+                        self.act(Action::OpenPage(Page::Modes)),
+                    )),
+            )
+            .children(conversation)
+            .child(div().mb(px(17.)).text_size(px(12.)).font_weight(FontWeight::MEDIUM).child("Your question"))
+            .child(fields::textarea_el(&self.question, 120.))
+            .child(
+                div()
+                    .mt(px(12.))
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(
+                        div()
+                            .id("chat-screen")
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .text_size(px(12.))
+                            .text_color(t::inline_check())
+                            .cursor_pointer()
+                            .on_click(move |_, _, cx| Store::dispatch(&store, Action::SetScreenContext(!screen_on), cx))
+                            .child(kit::checkbox_square(screen_on, 13.))
+                            .child("Use screen context"),
+                    )
+                    .when(state.chat_active, |d| d.child(kit::secondary_button("stop-chat", "Stop response", None, false, self.act(Action::CancelChat))))
+                    .child(kit::primary_button("submit-chat", "Ask AI", shortcut("SCREEN_ASSIST_HOTKEY"), busy, {
+                        let view = cx.entity();
+                        Box::new(move |_, window, cx| view.update(cx, |v, cx| v.submit_question(window, cx)))
+                    })),
+            );
+
+        let reply_card = div()
+            .bg(t::card())
+            .border_1()
+            .border_color(t::line())
+            .rounded(px(13.))
+            .overflow_hidden()
+            .child(
+                div()
+                    .px(px(19.))
+                    .py(px(15.))
+                    .border_b_1()
+                    .border_color(t::line())
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(div().text_size(px(13.)).font_weight(FontWeight(550.)).child(heading))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .when(has_code, |d| {
+                                d.child(kit::text_button("improve-solution", "Improve solution", None, busy || state.conversation.is_empty(), self.act(Action::ImproveSolution)))
+                            })
+                            .child(kit::text_button("copy-reply", "Copy response", None, state.latest_reply.is_empty(), self.act(Action::CopyReply))),
+                    ),
+            )
+            .child(if reply_text.is_empty() {
+                div().p(px(20.)).min_h(px(108.)).text_size(px(12.)).line_height(relative(1.8)).text_color(t::reply_empty()).child("Your response will appear here and in the floating overlay.")
+            } else {
+                div().p(px(20.)).min_h(px(108.)).text_size(px(14.)).line_height(relative(1.75)).child(reply_text)
+            });
+
+        let footer = div()
+            .mt(px(14.))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(10.))
+            .text_size(px(11.))
+            .text_color(t::muted())
+            .child("Something on your screen?")
+            .child(
+                div()
+                    .flex()
+                    .gap(px(10.))
+                    .child(kit::text_button("ask-screenshot", "Ask from a screenshot", shortcut("SCREENSHOT_HOTKEY"), busy, self.act(Action::Screenshot)))
+                    .child(kit::text_button("ask-full-screenshot", "Full screenshot", shortcut("FULL_SCREENSHOT_HOTKEY"), busy, self.act(Action::FullScreenshot))),
+            );
+
+        div()
+            .children(self.banner(state))
+            .child(
+                div()
+                    .pt(px(18.))
+                    .mb(px(30.))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(20.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(div().mb(px(15.)).text_size(px(10.)).text_color(t::eyebrow()).child("YOUR COPILOT, IN THE MOMENT"))
+                            .child(kit::h1("What’s on your mind?"))
+                            .child(kit::subtitle("Ask anything. Your screen and conversation add the context.")),
+                    )
+                    .child(kit::secondary_button("open-widget", "Open floating widget", shortcut("OVERLAY_TOGGLE_HOTKEY"), busy, self.act(Action::ToggleOverlay))),
+            )
+            .child(session_card)
+            .child(ask_card)
+            .child(reply_card)
+            .child(footer)
+    }
+
+    fn banner(&self, state: &AppState) -> Option<Div> {
+        (!state.configuration_error.is_empty()).then(|| {
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(16.))
+                .border_1()
+                .border_color(t::banner_border())
+                .bg(t::banner_bg())
+                .rounded(px(9.))
+                .px(px(15.))
+                .py(px(12.))
+                .text_size(px(12.))
+                .line_height(relative(1.65))
+                .mb(px(20.))
+                .text_color(t::banner_text())
+                .child(state.configuration_error.clone())
+                .child(kit::text_button("banner-settings", "Open settings →", None, false, self.act(Action::OpenPage(Page::Settings))).text_size(px(11.)).text_color(t::banner_button()))
+        })
+    }
+
+    fn transcript_page(&self, state: &AppState) -> Div {
+        let text = state.transcript.trim().to_string();
+        let empty = text.is_empty();
+        div()
+            .child(div().mb(px(30.)).child(kit::h1("Transcript")).child(kit::subtitle("What the copilot has heard in this meeting.")))
+            .child(
+                div()
+                    .bg(t::card())
+                    .border_1()
+                    .border_color(t::line())
+                    .rounded(px(13.))
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .px(px(19.))
+                            .py(px(15.))
+                            .border_b_1()
+                            .border_color(t::line())
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().text_size(px(13.)).font_weight(FontWeight(550.)).child("Live transcript"))
+                            .child(kit::text_button("copy-transcript", "Copy transcript", None, empty, self.act(Action::CopyTranscript))),
+                    )
+                    .child(if empty {
+                        div()
+                            .p(px(20.))
+                            .min_h(px(108.))
+                            .text_size(px(12.))
+                            .line_height(relative(1.8))
+                            .text_color(t::reply_empty())
+                            .child(if state.live {
+                                "Start listening from Meeting. Recognized speech will appear here and stay until the next meeting starts."
+                            } else {
+                                "Cloud transcripts appear when you pause or stop recording."
+                            })
+                    } else {
+                        div().p(px(20.)).min_h(px(108.)).text_size(px(14.)).line_height(relative(1.75)).child(text)
+                    }),
+            )
+    }
+
+    fn settings_page(&mut self, state: &AppState, cx: &mut Context<Self>) -> Div {
+        let f = &self.settings;
+        let provider = fields::select_value(&f.provider, cx);
+        let model = fields::select_value(&f.model, cx);
+        let stt = fields::select_value(&f.stt_provider, cx);
+        let stealth_hint = if state.stealth_available {
+            format!("Press {} to restore the app, even while it is working. Restarting restores normal mode.", kit::shortcut_label(&state.setting("STEALTH_HOTKEY")))
+        } else {
+            "Stealth mode requires an available restore shortcut. Check Settings for shortcut conflicts.".to_string()
+        };
+        let shortcut_grid = |fields_list: &[(&'static str, &'static str, Entity<InputState>)], keys: &[(&str, &str)], store: &Entity<Store>| {
+            let defaults = store.read(cx).state.shortcut_defaults.clone();
+            div().grid().grid_cols(2).gap(px(18.)).children(fields_list.iter().filter(|(k, _, _)| keys.iter().any(|(kk, _)| kk == k)).map(|(key, label, input)| {
+                let fallback = defaults.get(*key).cloned().unwrap_or_default();
+                let input2 = input.clone();
+                kit::field(*label, fields::input_el(input)).child(kit::text_button(SharedString::from(format!("reset-{key}")), "Reset", None, false, Box::new(move |_, window, cx| {
+                    let fallback = fallback.clone();
+                    input2.update(cx, |i, cx| i.set_value(fallback, window, cx));
+                })).self_start())
+            }))
+        };
+        let custom = model == "__custom__";
+        div()
+            .child(div().mb(px(30.)).child(kit::h1("Settings")).child(kit::subtitle("Choose how your copilot listens and thinks.")))
+            .child(
+                kit::settings_card()
+                    .child(kit::settings_heading_tight(
+                        "Stealth mode",
+                        Some("Hide the app from the taskbar, Alt+Tab, and the system tray. The floating overlay lets clicks pass through to your meeting, without taking focus. Use keyboard shortcuts to show, hide, move, scroll, and adjust it."),
+                    ))
+                    .child(
+                        div()
+                            .mb(px(16.))
+                            .p(px(12.))
+                            .rounded(px(8.))
+                            .border_1()
+                            .border_color(t::warning_border())
+                            .bg(t::warning_bg())
+                            .text_size(px(11.))
+                            .line_height(relative(1.7))
+                            .text_color(t::warning_text())
+                            .child("Screen-share protection is best effort. On Windows, full-screen sharing in Meet, Slack, or Teams may still show the overlay. Share a specific app window and verify the viewer’s screen before relying on it."),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(16.))
+                            .child(div().text_size(px(11.)).text_color(t::muted()).line_height(relative(1.5)).child(stealth_hint))
+                            .child(kit::secondary_button("screen-share-protection", "Screen-share protection", None, state.stealth, self.act(Action::ToggleScreenShareProtection)).when(state.screen_share_protection, |b| b.border_color(t::accent())))
+                            .child(kit::secondary_button("enter-stealth", "Enter stealth mode", Some(kit::shortcut_label(&state.setting("STEALTH_HOTKEY"))), !state.stealth_available, self.act(Action::ToggleStealth))),
+                    ),
+            )
+            .child(
+                kit::settings_card()
+                    .child(kit::settings_heading("AI agent", Some("The service that generates your answers and meeting notes.")))
+                    .child(
+                        div()
+                            .grid()
+                            .grid_cols(2)
+                            .gap(px(18.))
+                            .child(kit::field("Provider", fields::select_el(&f.provider)))
+                            .child(kit::field("Model", fields::select_el(&f.model)).child(kit::small_hint(model_hint(&provider, &model)))),
+                    )
+                    .when(custom, |d| d.child(kit::field("Provider model ID", fields::input_el(&f.custom_model)).mt(px(17.))))
+                    .child(
+                        kit::field("API key", fields::input_el(&f.agent_key)).mt(px(17.)).child(kit::small_hint(if state.has_agent_key {
+                            "A key is configured. Leave blank to keep it, or enter a replacement. Keys are saved in Windows Credential Manager on this PC."
+                        } else {
+                            "Keys are saved in Windows Credential Manager on this PC."
+                        })),
+                    ),
+            )
+            .child(
+                kit::settings_card()
+                    .child(kit::settings_heading("Transcription", Some("Choose on-device transcription or a cloud service that receives audio in short segments.")))
+                    .child(kit::field("Speech provider", fields::select_el(&f.stt_provider)).mb(px(17.)))
+                    .child(
+                        div()
+                            .grid()
+                            .grid_cols(2)
+                            .gap(px(18.))
+                            .child(kit::field("Audio source", fields::select_el(&f.audio_source)))
+                            .child(kit::field("Meeting audio language", fields::select_el(&f.meeting_language)))
+                            .child(kit::field("AI output language", fields::select_el(&f.output_language))),
+                    )
+                    .when(stt != "macos", |d| {
+                        d.child(
+                            kit::field("Transcription API key", fields::input_el(&f.stt_key)).mt(px(17.)).child(kit::small_hint(if state.has_stt_key {
+                                "A key is configured. Leave blank to keep it, or enter a replacement."
+                            } else {
+                                "Use a key from your selected transcription provider."
+                            })),
+                        )
+                    }),
+            )
+            .child(
+                kit::settings_card()
+                    .child(kit::settings_heading("Keyboard shortcuts", Some("Use Alt for Option and CommandOrControl for Ctrl. To disable a shortcut, clear its field. Reset restores the default.")))
+                    .child(shortcut_grid(&f.shortcuts, SHORTCUT_FIELDS, &self.store)),
+            )
+            .child(
+                kit::settings_card()
+                    .child(kit::settings_heading(
+                        "Overlay shortcuts",
+                        Some("Control the panel without switching away from your meeting. Hiding it keeps the latest reply and prevents streaming updates from showing it again. These shortcuts also work while an agent is busy."),
+                    ))
+                    .child(shortcut_grid(&f.shortcuts, OVERLAY_SHORTCUT_FIELDS, &self.store)),
+            )
+            .child(
+                kit::settings_card()
+                    .child(kit::settings_heading("Overlay appearance", Some("Choose how opaque the floating reply panel is.")))
+                    .child(kit::field("Default opacity (%)", fields::input_el(&f.opacity)).child(kit::small_hint(
+                        "30% is more transparent; 100% is fully opaque. Applies when saved, on startup, and when resetting the overlay. Keyboard shortcuts can still adjust it temporarily.",
+                    ))),
+            )
+            .child(
+                kit::settings_card()
+                    .child(kit::settings_heading("Desktop", None))
+                    .child(div().grid().grid_cols(2).gap(px(18.)).child(kit::field("Overlay display", fields::select_el(&f.display))).child(kit::field("Open at login", fields::select_el(&f.auto_launch)))),
+            )
+    }
+
+    fn save_bar(&self, state: &AppState) -> impl IntoElement {
+        let blocked = state.busy || state.listening || state.session_started_at.is_some() || self.settings.saving;
+        let hint = if state.listening {
+            "Stop listening before saving settings."
+        } else if state.busy {
+            "Wait for the current action to finish."
+        } else {
+            "Changes apply immediately after saving."
+        };
+        div()
+            .flex_none()
+            .bg(t::surface())
+            .child(
+                div()
+                    .max_w(px(1100.))
+                    .mx_auto()
+                    .px(px(34.))
+                    .py(px(15.))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(18.))
+                    .text_size(px(11.))
+                    .text_color(t::muted())
+                    .child(hint)
+                    .child(kit::primary_button("save-settings", "Save settings", None, blocked, {
+                        let view = self.view.clone();
+                        let store = self.store.clone();
+                        Box::new(move |_, _, cx| {
+                            let Some(view) = view.upgrade() else { return };
+                            let input = view.read(cx).settings_input(cx);
+                            Store::dispatch(&store, Action::SaveSettings(input), cx);
+                        })
+                    })),
+            )
+    }
+
+    fn notice(&self, state: &AppState) -> Option<impl IntoElement> {
+        let notice = state.notice.as_ref()?;
+        let ttl = if notice.error { 9 } else { 4 };
+        (notice.at.elapsed().as_secs() < ttl).then(|| {
+            div().absolute().bottom(px(24.)).left_0().right_0().flex().justify_center().child(
+                div()
+                    .max_w(px(600.))
+                    .bg(if notice.error { t::notice_error_bg() } else { t::notice_bg() })
+                    .text_color(t::notice_text())
+                    .px(px(20.))
+                    .py(px(14.))
+                    .border_1()
+                    .border_color(t::notice_border())
+                    .rounded(px(10.))
+                    .text_size(px(12.))
+                    .shadow_lg()
+                    .child(notice.text.clone()),
+            )
+        })
+    }
+}
+
+pub fn mode_options(state: &AppState) -> Vec<Opt> {
+    state.modes.iter().map(|m| Opt::new(m.id.clone(), m.title.clone())).collect()
+}
+
+impl Render for WorkspaceView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _ = window;
+        let state = self.store.read(cx).state.clone();
+        let page: Div = match state.page {
+            Page::Meeting => self.meeting_page(&state, cx),
+            Page::Transcript => self.transcript_page(&state),
+            Page::Settings => self.settings_page(&state, cx),
+            Page::History => pages::history_page(self, &state, cx),
+            Page::Context => pages::context_page(self, &state, cx),
+            Page::Modes => pages::modes_page(self, &state, cx),
+        };
+        let _ = noop;
+        div()
+            .size_full()
+            .relative()
+            .flex()
+            .flex_row()
+            .bg(t::surface())
+            .text_color(t::ink())
+            .font_family(t::FONT)
+            .text_size(px(14.))
+            .line_height(relative(1.33))
+            .child(self.sidebar(&state))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .flex_col()
+                    .child(self.titlebar(&state))
+                    .child(
+                        div()
+                            .id("main")
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.main_scroll)
+                            .child(div().max_w(px(1100.)).mx_auto().px(px(34.)).pt(px(30.)).pb(px(42.)).child(page)),
+                    )
+                    .when(state.page == Page::Settings, |d| d.child(self.save_bar(&state))),
+            )
+            .children(self.notice(&state))
+    }
+}
+
+/// Keeps `InputEvent` in scope for page modules that subscribe to inputs.
+pub type _InputEvent = InputEvent;

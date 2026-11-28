@@ -1,0 +1,33 @@
+[package]
+name = "meeting-copilot"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "meeting-copilot"
+path = "src/main.rs"
+
+[dependencies]
+copilot-core.workspace = true
+copilot-ai.workspace = true
+copilot-platform.workspace = true
+tokio-util.workspace = true
+serde_json.workspace = true
+gpui-kit = "0.11.0"
+anyhow = "1"
+async-channel = "2"
+global-hotkey = "0.10"
+raw-window-handle = "0.6"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+chrono = "0.4"
+smallvec = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_Dwm",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input_KeyboardAndMouse",
+] }
