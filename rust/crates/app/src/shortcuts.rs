@@ -24,6 +24,7 @@ pub const SHORTCUT_KEYS: &[&str] = &[
     "OVERLAY_OPACITY_UP_HOTKEY",
     "OVERLAY_RESET_HOTKEY",
     "SCREEN_ASSIST_HOTKEY",
+    "IMPROVE_SOLUTION_HOTKEY",
     "CLEAR_CHAT_HOTKEY",
     "SETTINGS_HOTKEY",
 ];
@@ -46,6 +47,7 @@ pub fn action_for(key: &str) -> Option<Action> {
         "OVERLAY_OPACITY_UP_HOTKEY" => Action::OverlayOpacity(0.1),
         "OVERLAY_RESET_HOTKEY" => Action::ResetOverlay,
         "SCREEN_ASSIST_HOTKEY" => Action::AskShortcut,
+        "IMPROVE_SOLUTION_HOTKEY" => Action::ImproveSolutionShortcut,
         "CLEAR_CHAT_HOTKEY" => Action::NewChatShortcut,
         "SETTINGS_HOTKEY" => Action::OpenPage(crate::model::Page::Settings),
         _ => return None,

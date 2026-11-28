@@ -96,7 +96,7 @@ impl Services {
         if cfg.provider != config::AgentProviderKind::OpenAi {
             return Err("The Cursor provider is not available in the Rust version yet. Choose OpenAI in Settings.".into());
         }
-        let provider = Arc::new(OpenAiProvider::new(cfg.api_key, cfg.model, cfg.base_url));
+        let provider = Arc::new(OpenAiProvider::new(cfg.api_key, cfg.model, cfg.base_url).with_service_tier(cfg.service_tier));
         self.provider = Some(provider.clone());
         Ok(provider)
     }

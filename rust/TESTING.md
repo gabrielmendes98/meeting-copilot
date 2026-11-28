@@ -34,6 +34,8 @@ cd D:\meeting-copilot\rust; cargo run -p meeting-copilot
 - [ ] Type a question, click **Ask AI**. The answer appears word by word in the overlay and in the response card.
 - [ ] Ask again and click **Stop response** quickly. The overlay says "Response stopped."
 - [ ] Click **New chat**. The conversation is cleared.
+- [ ] Open **Settings**, then click **Meeting**, **Transcript** and **History**. Each one opens on the first click, also while a dropdown is open.
+- [ ] Maximise the window, then click **Full screenshot**. The window stays maximised, and the app is not in the picture.
 
 ### 3. Live session
 - [ ] Play a video with speech. Press **Ctrl+Shift+\\**. The overlay turns red ("Recording") and the clock starts.
@@ -42,13 +44,14 @@ cd D:\meeting-copilot\rust; cargo run -p meeting-copilot
 - [ ] Type a question in the workspace and press **Ctrl+Enter** there. Your question is the one that is asked.
 - [ ] Back on **Meeting**, click **Pause audio**, then **Resume audio**. The old text stays and new text is added.
 - [ ] Press **Ctrl+Shift+\\**. The session ends.
+- [ ] Auto-answer: in **Settings**, set **Auto-answer interview prompts** to On and save. Choose the **Interview** mode, start a session and play speech that ends with a question. About 1.2 seconds after it goes quiet, the overlay answers by itself.
 - [ ] Open **History**. The meeting is there, and its label changes from "Transcript" to "Notes" after a moment.
 
 ### 4. Screenshots
 - [ ] Press **Alt+Shift+Space**, drag a box. You get a code answer, and it is in your clipboard (paste it somewhere).
 - [ ] Press **Alt+Shift+Space**, then **Esc**. Nothing is asked.
 - [ ] On **Meeting**, click **Full screenshot**. You get an answer.
-- [ ] Click **Improve solution**. You get a second, improved answer.
+- [ ] Click **Improve solution**, or press **Alt+Shift+I**. You get a second, improved answer.
 - [ ] Tick **Use screen context** and ask a question. Our windows hide for a moment, then the answer arrives.
 
 ### 5. Overlay
@@ -62,17 +65,17 @@ cd D:\meeting-copilot\rust; cargo run -p meeting-copilot
 - [ ] With no session and **Use screen context** off: show the overlay with **Ctrl+\\**, click another app, then press **Ctrl+Enter** and type. The text goes into the overlay. **Esc** hides it.
 
 ### 6. Stealth and protection
-- [ ] Click **Protect** in the overlay, then take a screenshot with **Win+Shift+S**. The overlay is not in the picture. Click **Protect** again to turn it off.
+- [ ] Click **Protect** in the overlay, then take a screenshot with **Win+Shift+S**. The overlay is not in the picture. Click **Protect** again to turn it off. Both windows stay in place, with no gap on the right.
 - [ ] **Alt+Shift+S**: the workspace and tray icon disappear, and clicks go through the overlay.
 - [ ] **Alt+Shift+S** again: everything comes back.
 
 ### 7. Context library and modes
 - [ ] **Context library**: add a PDF, DOCX or text file. It shows "Ready".
 - [ ] Write something in **Your notes** and click **Save text**.
-- [ ] **Modes**: click a mode, change the text, click **Save and activate**. Your copy appears in the list with a check mark.
+- [ ] **Modes**: the active mode opens by itself. Click a mode, change the text, click **Save and activate**. Your copy opens and has a check mark. **Delete mode** asks first.
 
 ### 8. History
-- [ ] Type in the search box. The list filters while you type.
+- [ ] Type in the search box. The list filters while you type, and **Enter** opens the first result. **Delete** asks first.
 - [ ] Open a meeting, change the title, click **Save changes**.
 - [ ] Click **Copy Markdown** and paste it somewhere.
 
@@ -91,7 +94,9 @@ cd D:\meeting-copilot\rust; cargo run -p meeting-copilot
 
 My automated checks did not cover: tray menu clicks, scrolling a long answer, the microphone with real speech, more than one monitor or display scaling, a real Meet/Zoom/Teams call, and real OpenAI or Groq keys.
 
-Dragging, Esc and Ctrl+Enter were tested with simulated messages on a hidden desktop ([e2e/hidden_desktop.py](e2e/hidden_desktop.py)), not with a real mouse and keyboard. Please try them by hand in step 5.
+Everything was tested with simulated messages sent to the app's windows, some of it on a hidden desktop ([e2e/hidden_desktop.py](e2e/hidden_desktop.py)), not with a real mouse and keyboard.
+
+Choose shortcuts with care: each one works in every app. With `Shift+Tab` as **Full screenshot**, pressing Shift+Tab anywhere takes a screenshot and asks about it.
 
 ## If something goes wrong
 

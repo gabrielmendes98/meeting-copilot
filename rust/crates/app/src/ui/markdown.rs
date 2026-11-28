@@ -483,7 +483,9 @@ fn line_el(spans: &[Span], size: f32, color: Hsla, opacity: f32) -> Div {
             }
             Span::Text { text, bold, em, link } => {
                 for token in word_tokens(text) {
-                    let mut el = div().whitespace_nowrap().child(token);
+                    // `overflow-wrap: anywhere` for words longer than the line, such as links.
+                    let long = token.chars().count() > 48;
+                    let mut el = div().max_w_full().when(!long, |d| d.whitespace_nowrap()).child(token);
                     if *bold {
                         el = el.font_weight(FontWeight(680.)).text_color(white());
                     }
@@ -502,19 +504,19 @@ fn line_el(spans: &[Span], size: f32, color: Hsla, opacity: f32) -> Div {
 }
 
 /// CSS block margins (top, bottom) in px, from `.markdown` rules in overlay.css.
-fn margins(block: &Block) -> (f32, f32) {
+fn margins(block: &Block, base: f32) -> (f32, f32) {
     match block {
-        Block::Paragraph(_) => (0., BASE * 0.75),
+        Block::Paragraph(_) => (0., base * 0.75),
         Block::Heading { level, .. } => {
             let scale = heading_scale(*level);
-            (BASE * scale * 0.85, BASE * scale * 0.4)
+            (base * scale * 0.85, base * scale * 0.4)
         }
-        Block::Code { .. } => (BASE * 0.35, BASE * 0.9),
-        Block::Quote(_) => (BASE * 0.35, BASE * 0.9),
+        Block::Code { .. } => (base * 0.35, base * 0.9),
+        Block::Quote(_) => (base * 0.35, base * 0.9),
         // ul/ol margins collapse with the first/last li margin (.28em).
-        Block::List { .. } => (BASE * 0.28, BASE * 0.85),
-        Block::Table { .. } => (BASE * 0.35, BASE * 0.95),
-        Block::Rule => (BASE * 0.9, BASE * 0.9),
+        Block::List { .. } => (base * 0.28, base * 0.85),
+        Block::Table { .. } => (base * 0.35, base * 0.95),
+        Block::Rule => (base * 0.9, base * 0.9),
     }
 }
 
@@ -527,13 +529,22 @@ fn heading_scale(level: usize) -> f32 {
     }
 }
 
+/// A reply in the overlay.
 pub fn render(source: &str, opacity: f32) -> Div {
-    let ink: Hsla = t::o_ink().into();
+    render_blocks(source, BASE, t::o_ink().into(), opacity)
+}
+
+/// A reply in the workspace, at its own size and colour.
+pub fn render_at(source: &str, base: f32, ink: Hsla) -> Div {
+    render_blocks(source, base, ink, 1.)
+}
+
+fn render_blocks(source: &str, base: f32, ink: Hsla, opacity: f32) -> Div {
     let blocks = parse(source);
-    let mut col = div().flex().flex_col().text_size(px(BASE)).line_height(relative(1.65)).text_color(ink).font_weight(FontWeight(450.));
+    let mut col = div().flex().flex_col().text_size(px(base)).line_height(relative(1.65)).text_color(ink).font_weight(FontWeight(450.));
     let mut prev_bottom: Option<f32> = None;
-    for block in blocks.into_iter() {
-        let (top, bottom) = margins(&block);
+    for (index, block) in blocks.into_iter().enumerate() {
+        let (top, bottom) = margins(&block, base);
         // Adjacent vertical margins collapse; the first child's top margin is dropped.
         let gap = prev_bottom.map(|b| b.max(top)).unwrap_or(0.);
         prev_bottom = Some(bottom);
@@ -541,17 +552,17 @@ pub fn render(source: &str, opacity: f32) -> Div {
             Block::Paragraph(lines) => {
                 let mut p = div().flex().flex_col();
                 for l in &lines {
-                    p = p.child(line_el(l, BASE, ink, opacity));
+                    p = p.child(line_el(l, base, ink, opacity));
                 }
                 p
             }
             Block::Heading { level, spans } => {
                 let scale = heading_scale(level);
                 div()
-                    .text_size(px(BASE * scale))
+                    .text_size(px(base * scale))
                     .font_weight(FontWeight(650.))
                     .line_height(relative(1.25))
-                    .child(line_el(&spans, BASE * scale, white().into(), opacity))
+                    .child(line_el(&spans, base * scale, white().into(), opacity))
             }
             Block::Code { lang, code } => div()
                 .rounded(px(8.))
@@ -564,9 +575,12 @@ pub fn render(source: &str, opacity: f32) -> Div {
                     d.child(div().mb(px(8.)).text_size(px(10.)).line_height(relative(1.33)).font_weight(FontWeight(650.)).text_color(t::o_muted()).child(lang.to_uppercase()))
                 })
                 .child(
+                    // `pre { overflow-x: auto }`
                     div()
+                        .id(("code", index))
+                        .overflow_x_scroll()
                         .font_family(t::MONO)
-                        .text_size(px(BASE * 0.84))
+                        .text_size(px(base * 0.84))
                         .line_height(px(17.64))
                         .flex()
                         .flex_col()
@@ -580,7 +594,7 @@ pub fn render(source: &str, opacity: f32) -> Div {
                 .border_color(t::o_accent())
                 .flex()
                 .flex_col()
-                .children(parts.iter().enumerate().map(|(n, p)| line_el(p, BASE, rgb(0xd7deef).into(), opacity).when(n > 0, |d| d.mt(px(BASE * 0.3))))),
+                .children(parts.iter().enumerate().map(|(n, p)| line_el(p, base, rgb(0xd7deef).into(), opacity).when(n > 0, |d| d.mt(px(base * 0.3))))),
             Block::List { ordered, items } => {
                 let mut list = div().flex().flex_col();
                 for (n, item) in items.iter().enumerate() {
@@ -588,16 +602,16 @@ pub fn render(source: &str, opacity: f32) -> Div {
                         (_, Some(true)) => div().child("☑").into_any_element(),
                         (_, Some(false)) => div().child("☐").into_any_element(),
                         (true, None) => div().child(format!("{}.", n + 1)).into_any_element(),
-                        (false, None) => div().h(px(BASE * 1.65)).flex().items_center().child(div().size(px(5.)).rounded_full().bg(t::o_accent())).into_any_element(),
+                        (false, None) => div().h(px(base * 1.65)).flex().items_center().child(div().size(px(5.)).rounded_full().bg(t::o_accent())).into_any_element(),
                     };
                     let color: Hsla = if item.task == Some(true) { t::o_muted().into() } else { ink };
                     list = list.child(
                         div()
                             .flex()
                             .flex_row()
-                            .when(n > 0, |d| d.mt(px(BASE * 0.28)))
-                            .child(div().w(px(BASE * 1.25 + 2.)).pl(px(BASE * 0.1)).flex_none().text_color(t::o_accent()).child(marker))
-                            .child(div().flex_1().min_w_0().child(line_el(&item.spans, BASE, color, opacity))),
+                            .when(n > 0, |d| d.mt(px(base * 0.28)))
+                            .child(div().w(px(base * 1.25 + 2.)).pl(px(base * 0.1)).flex_none().text_color(t::o_accent()).child(marker))
+                            .child(div().flex_1().min_w_0().child(line_el(&item.spans, base, color, opacity))),
                     );
                 }
                 list
@@ -611,9 +625,9 @@ pub fn render(source: &str, opacity: f32) -> Div {
                         .border_1()
                         .border_color(rgba(0xffffff1a))
                         .when(header, |d| d.bg(rgba(0x8eabff24)).font_weight(FontWeight(650.)))
-                        .child(line_el(spans, BASE * 0.92, if header { white().into() } else { ink }, opacity))
+                        .child(line_el(spans, base * 0.92, if header { white().into() } else { ink }, opacity))
                 };
-                let mut table = div().flex().flex_col().text_size(px(BASE * 0.92));
+                let mut table = div().flex().flex_col().text_size(px(base * 0.92));
                 table = table.child(div().flex().children(head.iter().map(|c| cell(c, true))));
                 for (r, row) in rows.iter().enumerate() {
                     table = table.child(div().flex().when(r % 2 == 1, |d| d.bg(rgba(0xffffff08))).children(row.iter().map(|c| cell(c, false))));

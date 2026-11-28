@@ -43,6 +43,7 @@ fn run(line: &str, store: &Entity<Store>, cx: &mut App) {
         "cancel" => Action::CancelChat,
         "newchat" => Action::NewChat,
         "improve" => Action::ImproveSolution,
+        "improve-shortcut" => Action::ImproveSolutionShortcut,
         "screen" => Action::SetScreenContext(arg == "on"),
         "screenshot" => Action::Screenshot,
         "full-screenshot" => Action::FullScreenshot,

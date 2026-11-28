@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::js;
 use crate::prompts::{
     ARCHIVE_PROMPT, ASK_PROMPT, CODING_RESPONSE_RULES, CONTEXT_RULES, FULL_SCREENSHOT_PROMPT,
-    NO_QUESTION_PROMPT, SCREENSHOT_PROMPT, SMART_PROMPT, response_language,
+    INTERVIEW_PROMPT, NO_QUESTION_PROMPT, SCREENSHOT_PROMPT, SMART_PROMPT, response_language,
 };
 
 /// An image attached to a request, base64-encoded.
@@ -99,8 +99,8 @@ pub struct AskInput {
 }
 
 /// `askWithContext` (`src/agent.ts:101`). `text` is byte-identical to the original
-/// `JSON.stringify(payload)`: keys `question`, `conversation`, `transcript`, `reference`
-/// in that order, absent fields omitted, answers cut to 24,000 and the live transcript to
+/// `JSON.stringify(payload)`: keys `reference`, `conversation`, `transcript`, `question`
+/// in that order (stable material first, for provider prefix caching), absent fields omitted, answers cut to 24,000 and the live transcript to
 /// its last 80,000 UTF-16 code units.
 pub fn ask_with_context_request(input: &AskInput) -> AgentRequest {
     let archive = input.archive;
@@ -108,6 +108,7 @@ pub fn ask_with_context_request(input: &AskInput) -> AgentRequest {
     let mut instructions = [
         ASK_PROMPT,
         if archive { ARCHIVE_PROMPT } else { mode },
+        if archive { "" } else { INTERVIEW_PROMPT },
         if archive { "" } else { CODING_RESPONSE_RULES },
         if input.smart { SMART_PROMPT } else { "" },
         if input.question.is_empty() { NO_QUESTION_PROMPT } else { "" },
@@ -118,10 +119,14 @@ pub fn ask_with_context_request(input: &AskInput) -> AgentRequest {
     .join("\n");
     instructions.push_str(&response_language(&input.language));
 
-    let mut text = String::from("{\"question\":");
-    js::write_json_str(&input.question, &mut text);
+    let mut text = String::from("{");
+    if !archive && !input.reference.is_empty() {
+        text.push_str("\"reference\":");
+        js::write_json_str(&input.reference, &mut text);
+        text.push(',');
+    }
     if let Some(history) = &input.history {
-        text.push_str(",\"conversation\":[");
+        text.push_str("\"conversation\":[");
         let recent = &history[history.len().saturating_sub(8)..];
         for (index, turn) in recent.iter().enumerate() {
             if index > 0 {
@@ -133,20 +138,19 @@ pub fn ask_with_context_request(input: &AskInput) -> AgentRequest {
             js::write_json_units(&js::head_units(&turn.answer, 24_000), &mut text);
             text.push('}');
         }
-        text.push(']');
+        text.push_str("],");
     }
     if let Some(transcript) = &input.transcript {
-        text.push_str(",\"transcript\":");
+        text.push_str("\"transcript\":");
         if archive {
             js::write_json_str(transcript, &mut text);
         } else {
             js::write_json_units(&js::tail_units(transcript, 80_000), &mut text);
         }
+        text.push(',');
     }
-    if !archive && !input.reference.is_empty() {
-        text.push_str(",\"reference\":");
-        js::write_json_str(&input.reference, &mut text);
-    }
+    text.push_str("\"question\":");
+    js::write_json_str(&input.question, &mut text);
     text.push('}');
 
     AgentRequest {

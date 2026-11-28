@@ -48,6 +48,7 @@ pub fn defaults() -> BTreeMap<String, String> {
         ("OUTPUT_LANGUAGE", "en-US"),
         ("AUDIO_SOURCE", "system"),
         ("OVERLAY_DISPLAY", "primary"),
+        ("AUTO_ANSWER", "off"),
         ("AUTO_LAUNCH", "off"),
         ("STT_PROVIDER", "openai"),
         ("HOTKEY", "CommandOrControl+Shift+\\"),
@@ -65,6 +66,7 @@ pub fn defaults() -> BTreeMap<String, String> {
         ("OVERLAY_OPACITY_UP_HOTKEY", "Alt+Shift+="),
         ("OVERLAY_RESET_HOTKEY", "Alt+Shift+0"),
         ("SCREEN_ASSIST_HOTKEY", "CommandOrControl+Enter"),
+        ("IMPROVE_SOLUTION_HOTKEY", "Alt+Shift+I"),
         ("CLEAR_CHAT_HOTKEY", "CommandOrControl+R"),
         ("SETTINGS_HOTKEY", "CommandOrControl+,"),
     ]

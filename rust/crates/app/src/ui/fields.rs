@@ -106,6 +106,15 @@ pub fn textarea_el(input: &Entity<TextareaState>, min_height: f32) -> Div {
         .child(gpui_kit::component::input::Textarea::new(input).appearance(false).p(px(0.)).h(px(min_height - 22.)))
 }
 
+/// Calls `then` when Enter is pressed in the input (a form's implicit submission).
+pub fn on_enter<V: 'static>(input: &Entity<InputState>, window: &mut Window, cx: &mut Context<V>, then: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static) -> Subscription {
+    cx.subscribe_in(input, window, move |view, _, event: &gpui_kit::component::input::InputEvent, window, cx| {
+        if let gpui_kit::component::input::InputEvent::PressEnter { .. } = event {
+            then(view, window, cx);
+        }
+    })
+}
+
 pub fn input_value(input: &Entity<InputState>, cx: &App) -> String {
     input.read(cx).value().to_string()
 }

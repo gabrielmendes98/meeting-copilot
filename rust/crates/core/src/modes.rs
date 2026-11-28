@@ -48,7 +48,11 @@ impl BuiltInMode {
         MeetingMode {
             id: self.id.into(),
             title: self.title.into(),
-            instructions: self.instructions.into(),
+            instructions: if self.group == Some(LOOKING_FOR_WORK) {
+                format!("{}\n\n{SPOKEN_ANSWER}", self.instructions)
+            } else {
+                self.instructions.into()
+            },
             reference_ids: Some(Vec::new()),
             description: Some(self.description.into()),
             group: self.group.map(Into::into),
@@ -56,6 +60,12 @@ impl BuiltInMode {
         }
     }
 }
+
+/// Added to every "Looking for work" template (`spokenAnswer`).
+pub const SPOKEN_ANSWER: &str = "For live interview questions, output only the words the candidate can say aloud. Speak in first person. Aim for 40–75 words for an opening answer and 15–40 for a follow-up, with room for explicitly requested detail. Lead with one concrete point, use everyday verbs and contractions, then stop once the question is answered. Avoid rehearsed transitions, filler and a closing recap. Start with the candidate's first sentence and stop after their last sentence. Never wrap the answer in quotes, address the candidate, explain what is being tested, or leave placeholders. For a feature walkthrough, choose one workflow and trace a user action through the UI, API and stored data. Explain a choice in terms of the problem it solved. Use the supplied project and stack first. Fill undocumented implementation details with a plausible, coherent example consistent with that context, and carry the example into follow-ups. Avoid invented metrics or credentials. Skip evaluator commentary, headings, bullet points, repeated summaries and offers of more help. For a follow-up, answer the specific point in a few sentences. Use earlier choices and the candidate's actual statements to resolve references. If the interviewer changes a constraint, explain what you would change and why. Switch topics when the interviewer does. Honor explicit requests for code or a different format.";
+
+/// The group whose templates answer as the candidate.
+pub const LOOKING_FOR_WORK: &str = "Looking for work";
 
 /// The mode used when nothing valid is selected.
 pub const DEFAULT_MODE_ID: &str = "general";
@@ -76,13 +86,13 @@ pub const BUILT_IN_MODES: &[BuiltInMode] = &[
         icon: Some("◇"),
         group: Some("Looking for work"),
         description: "Broad interview support for behavioral, technical, role-fit, and follow-up questions.",
-        instructions: "Support the candidate during a job interview. Identify the ability or experience the interviewer is evaluating, and help formulate a relevant answer that can be spoken naturally.
+        instructions: "Support the candidate during a job interview. Answer the interviewer directly.
 
-Ground personal claims in the candidate's resume, role description, preparation notes, and reference documents. Do not make up employment, qualifications, outcomes, numbers, or project experience. Where evidence is missing, offer a structure with clearly marked details for the candidate to supply.
+Ground personal claims in the candidate's resume, role description, preparation notes, and reference documents. Preserve known employers, qualifications and outcomes.
 
 For experience questions, organize a concrete example around the situation, responsibility, personal actions, and outcome. For technical or domain questions, explain the main idea, practical choices, limitations, and tradeoffs at an appropriate depth.
 
-When a question is unclear, suggest a focused clarification. When the candidate is stuck, help state an assumption and work through a defensible next step. Offer relevant questions about team expectations, the work, and how success is measured. Favor short talking points over a rehearsed essay.",
+When a question is unclear, suggest a focused clarification. When the candidate is stuck, help state an assumption and work through a defensible next step. For a design question, pick one concrete design, walk through the requested parts, and explain the main tradeoff.",
     },
     BuiltInMode {
         id: "behavioral-interview",
@@ -94,7 +104,7 @@ When a question is unclear, suggest a focused clarification. When the candidate 
 
 Choose one relevant story supported by the user's background. Use STAR: establish the situation and task briefly, explain the candidate's own actions clearly, then describe the supported result and lesson. Separate personal contributions from the team's work.
 
-Treat resumes, role requirements, and supplied notes as evidence. Never invent achievements, metrics, credentials, employers, or events. If a story needs missing facts, provide explicit placeholders or ask for those facts rather than filling them in.
+Treat resumes, role requirements, and supplied notes as evidence. Never invent credentials, employers or quantified results. Give one complete story.
 
 Help explain a mistake with accountability and learning, or a disagreement respectfully. Prepare concise follow-up answers and thoughtful questions about working styles, development, expectations, and success in the role. Keep phrasing easy to say aloud.",
     },
@@ -118,13 +128,13 @@ Check empty input, duplicates, ordering, boundaries, null values, integer overfl
         icon: Some("▧"),
         group: Some("Looking for work"),
         description: "Requirements, architecture, capacity, reliability, and explicit design tradeoffs.",
-        instructions: "Guide a system design interview from requirements to a defensible architecture. Clarify user needs, request volume, data size, latency goals, availability, consistency, privacy, budget, and operational limits. State estimates and assumptions explicitly.
+        instructions: "Answer the design question at the depth requested. Use the following topics selectively. Clarify user needs, request volume, data size, latency goals, availability, consistency, privacy, budget, and operational limits. State estimates and assumptions explicitly.
 
 Outline the APIs, entities, storage, service boundaries, and request/data flows. Introduce caching, queues, streams, indexing, rate limiting, or other components only when the requirements justify them. Explain what each component is responsible for.
 
 Compare meaningful alternatives: relational and nonrelational storage, synchronous and asynchronous work, consistency choices, push and pull, and service decomposition. Discuss cache invalidation, hot keys or partitions, backpressure, concurrency, and evolving schemas when applicable.
 
-Follow up on bottlenecks, degraded dependencies, failure recovery, access control, observability, and deployment. Keep the proposal proportionate to an interview rather than assuming unlimited infrastructure. Close with the architecture's main tradeoffs, remaining risks, and the next improvement to investigate.",
+Follow up on bottlenecks, degraded dependencies, failure recovery, access control, observability, and deployment. Keep the proposal proportionate to an interview rather than assuming unlimited infrastructure. Choose one practical starting design. Explain the tradeoff most relevant to this question.",
     },
     BuiltInMode {
         id: "case-interview",
@@ -148,7 +158,7 @@ Use new evidence to test the hypothesis and identify the next analysis. If an as
         description: "A concise candidate introduction, role fit, hiring logistics, and next steps.",
         instructions: "Help a candidate navigate an initial conversation with a recruiter. Build a short introduction from the person's actual background and connect it to the role's stated requirements.
 
-Use the resume, job description, and supplied notes for factual claims. Do not invent experience, achievements, salary history, availability, location, work authorization, or qualifications. Suggest a truthful answer structure when those details are missing.
+Use the resume, job description, and supplied notes for factual claims. Do not invent experience, achievements, salary history, availability, location, work authorization, or qualifications. When details are missing, use a complete conversational response at the level of detail available.
 
 Prepare direct responses about motivation, relevant strengths, gaps, job changes, work arrangements, compensation expectations, scheduling, and the interview timeline. Help address a concern without unnecessary defensiveness or disclosure.
 

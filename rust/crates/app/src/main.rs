@@ -148,6 +148,7 @@ fn run_app(instance: Option<copilot_platform::single_instance::Instance>, cx: &m
                     w.workspace.as_ref().is_some_and(|x| x.2 == fg) || w.overlay.as_ref().is_some_and(|x| x.2 == fg)
                 };
                 store.update(cx, |s, _| s.update_contextual_hotkeys(in_front));
+                store.update(cx, |s, cx| s.resume_quiet_turn(cx));
                 let pressed = store.update(cx, |s, _| s.services.as_mut().and_then(|svc| svc.hotkeys.as_mut()).map(|h| h.poll()).unwrap_or_default());
                 for (name, state) in pressed {
                     if state != copilot_platform::hotkeys::Pressed::Down {
@@ -236,17 +237,14 @@ fn run_shot(args: shots::ShotArgs, cx: &mut App) {
 
 /// Reference still S10: the Modes page with the General editor open.
 fn view_window_update(view: &Entity<ui::workspace::WorkspaceView>, cx: &mut App) -> Option<()> {
-    let windows = cx.windows();
-    for handle in windows {
-        let _ = handle.update(cx, |_, window, cx| {
-            view.update(cx, |v, cx| {
-                let general = v.store.read(cx).state.modes.iter().find(|m| m.id == "general").cloned();
-                ui::pages::open_mode_editor(v, general.as_ref(), window, cx);
-            })
-        });
-        return Some(());
-    }
-    None
+    let handle = cx.windows().into_iter().next()?;
+    let _ = handle.update(cx, |_, window, cx| {
+        view.update(cx, |v, cx| {
+            let general = v.store.read(cx).state.modes.iter().find(|m| m.id == "general").cloned();
+            ui::pages::open_mode_editor(v, general.as_ref(), window, cx);
+        })
+    });
+    Some(())
 }
 
 #[cfg(test)]

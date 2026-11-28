@@ -483,7 +483,7 @@ fn normalize_shortcut_replays() {
         let actual = normalize_shortcut(&value, platform(&case["input"]["platform"]));
         replay.check(&case, Ok(json!(actual)));
     }
-    replay.finish(140);
+    replay.finish(142);
 }
 
 #[test]
@@ -494,7 +494,7 @@ fn validate_settings_replays() {
         let actual = validate_settings_for(&input, platform(&case["platform"]));
         replay.check(&case, actual.map(|env| env_json(&env)));
     }
-    replay.finish(263);
+    replay.finish(278);
 }
 
 fn pairs(items: &[(&str, &str)]) -> Value {
@@ -679,7 +679,11 @@ fn agent_config_replays() {
         let actual = match case["fn"].as_str() {
             // `base_url` is a port-only field (mock server override) and is not compared.
             Some("readAgentConfig") => read_agent_config(&env).map(|config| {
-                json!({ "provider": config.provider.as_str(), "apiKey": config.api_key, "model": config.model })
+                let mut value = json!({ "provider": config.provider.as_str(), "apiKey": config.api_key, "model": config.model });
+                if let Some(tier) = config.service_tier {
+                    value["serviceTier"] = json!(tier.as_str());
+                }
+                value
             }),
             Some("missingAgentKeys") => keys_json(missing_agent_keys(&env)),
             Some("missingKeys") => keys_json(missing_keys(&env)),
@@ -691,7 +695,7 @@ fn agent_config_replays() {
         };
         replay.check(&case, actual);
     }
-    replay.finish(45);
+    replay.finish(53);
 }
 
 #[test]

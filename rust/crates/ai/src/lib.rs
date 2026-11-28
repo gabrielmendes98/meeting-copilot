@@ -1,6 +1,7 @@
 //! Meeting Copilot AI: prompts and requests, the OpenAI provider, cloud
 //! transcription and the live audio pipeline. See `rust/docs/ARCHITECTURE.md`.
 pub mod audio;
+pub mod auto_answer;
 mod js;
 pub mod live;
 pub mod notes;

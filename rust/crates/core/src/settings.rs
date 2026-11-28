@@ -41,6 +41,7 @@ pub const SETTING_DEFAULTS: &[(&str, &str)] = &[
     ("MEETING_AUDIO_LANGUAGE", "en-US"),
     ("OUTPUT_LANGUAGE", "en-US"),
     ("AUDIO_SOURCE", "system"),
+    ("AUTO_ANSWER", "off"),
     ("OVERLAY_DISPLAY", "primary"),
     ("AUTO_LAUNCH", "off"),
     ("STT_PROVIDER", "auto"),
@@ -59,6 +60,7 @@ pub const SETTING_DEFAULTS: &[(&str, &str)] = &[
     ("OVERLAY_OPACITY_UP_HOTKEY", "Alt+Shift+="),
     ("OVERLAY_RESET_HOTKEY", "Alt+Shift+0"),
     ("SCREEN_ASSIST_HOTKEY", "CommandOrControl+Enter"),
+    ("IMPROVE_SOLUTION_HOTKEY", "Alt+Shift+I"),
     ("CLEAR_CHAT_HOTKEY", "CommandOrControl+R"),
     ("SETTINGS_HOTKEY", "CommandOrControl+,"),
 ];
@@ -84,6 +86,7 @@ pub const SHORTCUT_KEYS: &[&str] = &[
     "OVERLAY_OPACITY_UP_HOTKEY",
     "OVERLAY_RESET_HOTKEY",
     "SCREEN_ASSIST_HOTKEY",
+    "IMPROVE_SOLUTION_HOTKEY",
     "CLEAR_CHAT_HOTKEY",
     "SETTINGS_HOTKEY",
 ];
@@ -232,6 +235,9 @@ pub fn validate_settings_for(input: &Value, platform: Platform) -> Result<Env, S
     }
     if !["on", "off"].contains(&value("AUTO_LAUNCH")) {
         return Err("Choose a login preference.".into());
+    }
+    if !["on", "off"].contains(&value("AUTO_ANSWER")) {
+        return Err("Choose an auto-answer preference.".into());
     }
     let opacity = js_number(value("OVERLAY_OPACITY"));
     if !(opacity.is_finite() && opacity.fract() == 0.0 && (30.0..=100.0).contains(&opacity)) {

@@ -1,4 +1,5 @@
-//! Streamed Chat Completions (`src/providers/openai.ts`) over `reqwest`, with the
+//! Streamed Chat Completions, and Responses for the Ultrafast tier
+//! (`src/providers/openai.ts`), over `reqwest`, with the
 //! request, retry, error and stream handling of the `openai` npm SDK (v6) it used:
 //! `timeout: 60_000` until the response headers arrive, `maxRetries: 1`, status errors
 //! formatted by `APIError.makeMessage`, and the SDK's SSE decoder.
@@ -10,6 +11,7 @@ use std::time::Duration;
 use futures_util::StreamExt;
 use futures_util::future::BoxFuture;
 use reqwest::header::{ACCEPT, CONTENT_TYPE, HeaderMap};
+use copilot_core::config::ServiceTier;
 use serde::Serialize;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
@@ -28,6 +30,9 @@ pub const REFUSAL_MESSAGE: &str = "The agent declined this request.";
 pub const CONTENT_FILTER_MESSAGE: &str = "The agent response was blocked by the provider's content filter.";
 pub const LENGTH_MESSAGE: &str = "The agent response reached the provider's output limit. Try a shorter request.";
 pub const EMPTY_MESSAGE: &str = "The agent returned an empty response. Check that the model supports this request.";
+pub const ULTRAFAST_INCOMPLETE_MESSAGE: &str = "The Ultrafast response ended before completion.";
+pub const ULTRAFAST_FAILED_MESSAGE: &str = "The Ultrafast response failed.";
+pub const ULTRAFAST_CUT_MESSAGE: &str = "The Ultrafast response stream ended before completion.";
 
 /// `reasoning_effort` for the live meeting models (`src/providers/openai.ts:7`); unknown
 /// and custom model IDs keep the API default.
@@ -43,6 +48,8 @@ pub fn reasoning_effort(model: &str) -> Option<&'static str> {
 #[derive(Serialize)]
 struct ChatBody<'a> {
     model: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    service_tier: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reasoning_effort: Option<&'static str>,
     messages: (SystemMessage<'a>, UserMessage<'a>),
@@ -73,10 +80,42 @@ struct ImageUrl {
     url: String,
 }
 
-/// The OpenAI Chat Completions adapter.
+/// The body of a streaming Responses request (Ultrafast).
+#[derive(Serialize)]
+struct ResponsesBody<'a> {
+    model: &'a str,
+    service_tier: &'static str,
+    reasoning: Reasoning,
+    instructions: &'a str,
+    input: [ResponsesInput<'a>; 1],
+    store: bool,
+    stream: bool,
+}
+
+#[derive(Serialize)]
+struct Reasoning {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    effort: Option<&'static str>,
+}
+
+#[derive(Serialize)]
+struct ResponsesInput<'a> {
+    role: &'static str,
+    content: Vec<ResponsesPart<'a>>,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum ResponsesPart<'a> {
+    InputText { text: &'a str },
+    InputImage { image_url: String, detail: &'static str },
+}
+
+/// The OpenAI adapter.
 pub struct OpenAiProvider {
     api_key: String,
     model: String,
+    service_tier: Option<ServiceTier>,
     base_url: String,
     client: reqwest::Client,
     /// Cancelled by [`OpenAiProvider::dispose`]; replaced so later requests still work.
@@ -95,12 +134,19 @@ impl OpenAiProvider {
         Self {
             api_key: api_key.into(),
             model: model.into(),
+            service_tier: None,
             base_url: base_url.trim_end_matches('/').to_string(),
             client: reqwest::Client::new(),
             active: Mutex::new(CancellationToken::new()),
             timeout: Duration::from_secs(60),
             retry_base: Duration::from_millis(500),
         }
+    }
+
+    /// The paid processing tier of the configured model (`AgentConfig::service_tier`).
+    pub fn with_service_tier(mut self, tier: Option<ServiceTier>) -> Self {
+        self.service_tier = tier;
+        self
     }
 
     /// Overrides the 60 s time limit for receiving the response headers.
@@ -143,10 +189,11 @@ impl OpenAiProvider {
         if cancel.is_cancelled() || shutdown.is_cancelled() {
             return Err(ABORTED_MESSAGE.into());
         }
-        let body = self.body(request)?;
+        let ultrafast = self.service_tier == Some(ServiceTier::Ultrafast);
+        let (path, body) = if ultrafast { ("responses", self.responses_body(request)?) } else { ("chat/completions", self.body(request)?) };
         let work = async {
-            let response = self.send(body).await?;
-            read_stream(response, &mut on_text).await
+            let response = self.send(path, body).await?;
+            read_stream(response, ultrafast, &mut on_text).await
         };
         tokio::select! {
             biased;
@@ -168,6 +215,7 @@ impl OpenAiProvider {
         }
         let body = ChatBody {
             model: &self.model,
+            service_tier: self.service_tier.map(ServiceTier::as_str),
             reasoning_effort: reasoning_effort(&self.model),
             messages: (
                 SystemMessage { role: "system", content: &request.instructions },
@@ -178,10 +226,30 @@ impl OpenAiProvider {
         serde_json::to_vec(&body).map_err(|error| error.to_string())
     }
 
+    fn responses_body(&self, request: &AgentRequest) -> Result<Vec<u8>, String> {
+        let mut content = Vec::new();
+        if let Some(text) = request.text.as_deref().filter(|text| !text.is_empty()) {
+            content.push(ResponsesPart::InputText { text });
+        }
+        for image in &request.images {
+            content.push(ResponsesPart::InputImage { image_url: format!("data:{};base64,{}", image.mime, image.base64), detail: "auto" });
+        }
+        let body = ResponsesBody {
+            model: &self.model,
+            service_tier: ServiceTier::Ultrafast.as_str(),
+            reasoning: Reasoning { effort: reasoning_effort(&self.model) },
+            instructions: &request.instructions,
+            input: [ResponsesInput { role: "user", content }],
+            store: false,
+            stream: true,
+        };
+        serde_json::to_vec(&body).map_err(|error| error.to_string())
+    }
+
     /// Sends the request, retrying once like `maxRetries: 1` (connection failures,
     /// timeouts, 408, 409, 429 and 5xx, or as `x-should-retry` says).
-    async fn send(&self, body: Vec<u8>) -> Result<reqwest::Response, String> {
-        let url = format!("{}/chat/completions", self.base_url);
+    async fn send(&self, path: &str, body: Vec<u8>) -> Result<reqwest::Response, String> {
+        let url = format!("{}/{path}", self.base_url);
         let mut retries_remaining = 1;
         loop {
             let attempt = self
@@ -332,7 +400,7 @@ impl SseDecoder {
     }
 }
 
-async fn read_stream(response: reqwest::Response, on_text: &mut (impl FnMut(&str) + Send)) -> Result<String, String> {
+async fn read_stream(response: reqwest::Response, ultrafast: bool, on_text: &mut (impl FnMut(&str) + Send)) -> Result<String, String> {
     let mut stream = response.bytes_stream();
     let mut decoder = SseDecoder::default();
     let mut full = String::new();
@@ -349,14 +417,47 @@ async fn read_stream(response: reqwest::Response, on_text: &mut (impl FnMut(&str
             if let Some(error) = data.get("error").filter(|error| js::truthy(error)) {
                 return Err(make_message(None, Some(error), None));
             }
-            apply_chunk(&data, &mut full, on_text)?;
+            if !ultrafast {
+                apply_chunk(&data, &mut full, on_text)?;
+            } else if apply_response_event(&data, &mut full, on_text)? {
+                return finished(&full);
+            }
         }
     }
-    let answer = js::trim(&full);
+    if ultrafast { Err(ULTRAFAST_CUT_MESSAGE.into()) } else { finished(&full) }
+}
+
+/// The whole answer, trimmed.
+fn finished(full: &str) -> Result<String, String> {
+    let answer = js::trim(full);
     if answer.is_empty() {
         return Err(EMPTY_MESSAGE.into());
     }
     Ok(answer.to_string())
+}
+
+/// One Responses event (`answerUltrafast`); `true` once the response is complete.
+fn apply_response_event(data: &Value, full: &mut String, on_text: &mut (impl FnMut(&str) + Send)) -> Result<bool, String> {
+    let response = data.get("response");
+    match data.get("type").and_then(Value::as_str) {
+        Some("response.output_text.delta") => {
+            full.push_str(data.get("delta").and_then(Value::as_str).unwrap_or_default());
+            on_text(full);
+            Ok(false)
+        }
+        Some("response.refusal.delta" | "response.refusal.done") => Err(REFUSAL_MESSAGE.into()),
+        Some("response.incomplete") => {
+            let reason = response.and_then(|r| r.get("incomplete_details")).and_then(|d| d.get("reason")).and_then(Value::as_str);
+            Err(if reason == Some("content_filter") { CONTENT_FILTER_MESSAGE } else { ULTRAFAST_INCOMPLETE_MESSAGE }.into())
+        }
+        Some("response.failed") => {
+            let message = response.and_then(|r| r.get("error")).and_then(|e| e.get("message")).and_then(Value::as_str);
+            Err(message.unwrap_or(ULTRAFAST_FAILED_MESSAGE).into())
+        }
+        Some("error") => Err(data.get("message").and_then(Value::as_str).unwrap_or_default().into()),
+        Some("response.completed") => Ok(true),
+        _ => Ok(false),
+    }
 }
 
 /// One `chat.completion.chunk`, checked in the original's order: refusal, content

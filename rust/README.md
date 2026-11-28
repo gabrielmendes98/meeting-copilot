@@ -16,10 +16,11 @@ Configuration comes from a `.env` file in the working directory or next to the e
 | Key | Meaning |
 | --- | --- |
 | `AGENT_PROVIDER` | `openai` (Cursor is not available in the Rust version) |
-| `AGENT_MODEL` | e.g. `gpt-4.1-mini`, `gpt-6.2-sol` |
+| `AGENT_MODEL` | e.g. `gpt-4.1-mini`, `gpt-6.2-sol`, or its paid tiers `gpt-6.2-sol-fast` and `gpt-6.2-sol-ultrafast` |
 | `AGENT_API_KEY` | OpenAI key |
 | `STT_PROVIDER` | `openai` or `groq` (on-device speech is not available on Windows) |
 | `STT_PROVIDER_API_KEY` | key for the transcription service |
+| `AUTO_ANSWER` | `on` answers interview questions about 1.2 s after the speaker stops (System audio, in an interview template or a custom mode) |
 | `COPILOT_OPENAI_BASE_URL`, `COPILOT_GROQ_BASE_URL` | point the app at another endpoint, such as the mock below |
 
 ## Run against the local mock (no API keys)
@@ -41,6 +42,7 @@ Without Docker: `cargo run -p copilot-mock` (listens on 127.0.0.1:8787). See `do
 | Start or end session | Ctrl+Shift+\ |
 | Show or hide overlay | Ctrl+\ |
 | Ask about screen or audio | Ctrl+Enter |
+| Improve the previous solution (also in stealth) | Alt+Shift+I |
 | New chat | Ctrl+R |
 | Settings | Ctrl+, |
 | Region / full screenshot | Alt+Shift+Space / Alt+Ctrl+Space |
@@ -59,7 +61,7 @@ crates/ai        copilot-ai         prompts, OpenAI streaming, cloud transcripti
 crates/platform  copilot-platform   WASAPI loopback + microphone, screen capture, hotkeys, Credential Manager, window control, tray, autostart, single instance
 crates/mock      copilot-mock       OpenAI/Groq mock server (also in Docker)
 crates/app       meeting-copilot    the GPUI app: workspace window, overlay, region selector, controller
-parity/          recordings of the original TypeScript's behaviour (870 cases) used by replay tests
+parity/          recordings of the original TypeScript's behaviour (1,184 cases) used by replay tests
 docs/            ARCHITECTURE.md, PARITY.md, spec/ (evidence spec with file:line citations)
 ```
 

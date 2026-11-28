@@ -12,6 +12,7 @@ pub type Click = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 pub fn shortcut_label(value: &str) -> String {
     value
         .split('+')
+        .map(str::trim)
         .filter(|part| !part.is_empty())
         .map(|part| match part.to_ascii_lowercase().as_str() {
             "commandorcontrol" | "cmdorctrl" | "control" | "ctrl" => "Ctrl".to_string(),
@@ -99,6 +100,21 @@ pub fn text_button(id: impl Into<ElementId>, label: impl Into<SharedString>, sho
         .when(!disabled, |el| el.hover(|s| s.text_color(white()).bg(rgba(0xffffff09))).on_click(on_click))
 }
 
+/// `window.confirm(message)`: runs `then` only after OK.
+pub fn confirm(message: &'static str, then: impl Fn(&mut App) + 'static) -> Click {
+    let then = std::rc::Rc::new(then);
+    Box::new(move |_, window, cx| {
+        let answer = window.prompt(PromptLevel::Warning, "Meeting Copilot", Some(message), &["OK", "Cancel"], cx);
+        let then = then.clone();
+        cx.spawn(async move |cx| {
+            if answer.await == Ok(0) {
+                cx.update(|cx| then(cx));
+            }
+        })
+        .detach();
+    })
+}
+
 pub fn noop() -> Click {
     Box::new(|_, _, _| {})
 }
@@ -181,4 +197,16 @@ pub fn checkbox_square(checked: bool, size: f32) -> Div {
 
 pub fn select_chevron() -> Div {
     div().text_size(px(10.)).text_color(t::input_text()).child("⌄")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{shortcut_chip, shortcut_label};
+
+    #[test]
+    fn shortcut_labels_ignore_spaces_around_plus() {
+        assert_eq!(shortcut_label("Shift + Tab"), "Shift Tab");
+        assert_eq!(shortcut_chip("Shift + Tab"), "Shift+Tab");
+        assert_eq!(shortcut_chip("CommandOrControl+Shift+\\"), "Ctrl+Shift+\\");
+    }
 }

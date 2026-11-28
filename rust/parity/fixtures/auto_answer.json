@@ -1,0 +1,2150 @@
+{
+  "recordedOn": "win32",
+  "node": "v24.11.1",
+  "cases": [
+    {
+      "name": "isAcknowledgment(\"\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": ""
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": ""
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"   \")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "   "
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"   \")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "   "
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Mm-hmm\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Mm-hmm"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Mm-hmm\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Mm-hmm"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"mmhmm\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "mmhmm"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"mmhmm\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "mmhmm"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Mhm\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Mhm"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Mhm\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Mhm"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"uh huh\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "uh huh"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"uh huh\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "uh huh"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Uh-huh.\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Uh-huh."
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Uh-huh.\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Uh-huh."
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Uhhuh?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Uhhuh?"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Uhhuh?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Uhhuh?"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"hmm\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "hmm"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"hmm\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "hmm"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Hm\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Hm"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Hm\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Hm"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Oh\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Oh"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Oh\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Oh"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Ooh?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Ooh?"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Ooh?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Ooh?"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"ohh\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "ohh"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"ohh\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "ohh"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Ah\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Ah"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Ah\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Ah"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"aham\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "aham"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"aham\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "aham"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Right?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Right?"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Right?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Right?"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"All right.\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "All right."
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"All right.\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "All right."
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"alright\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "alright"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"alright\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "alright"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Great\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Great"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Great\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Great"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"great.\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "great."
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"great.\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "great."
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Good\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Good"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Good\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Good"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Okay\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Okay"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Okay\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Okay"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"OK!\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "OK!"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"OK!\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "OK!"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"ok\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "ok"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"ok\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "ok"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Yeah, yeah.\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Yeah, yeah."
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Yeah, yeah.\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Yeah, yeah."
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"yep\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "yep"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"yep\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "yep"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Yes\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Yes"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Yes\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Yes"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Sure\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Sure"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Sure\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Sure"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Exactly\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Exactly"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Exactly\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Exactly"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Got it.\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Got it."
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Got it.\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Got it."
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"I see\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "I see"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"I see\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "I see"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Makes sense\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Makes sense"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Makes sense\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Makes sense"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Go on\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Go on"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Go on\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Go on"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Please continue\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Please continue"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Please continue\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Please continue"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Certo?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Certo?"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Certo?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Certo?"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Entendi, certo?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Entendi, certo?"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Entendi, certo?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Entendi, certo?"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Sim\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Sim"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Sim\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Sim"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Ótimo\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Ótimo"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Ótimo\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Ótimo"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"ótimo!\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "ótimo!"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"ótimo!\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "ótimo!"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"ÓTIMO\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "ÓTIMO"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"ÓTIMO\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "ÓTIMO"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Legal\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Legal"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Legal\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Legal"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"beleza\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "beleza"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"beleza\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "beleza"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Mm-hmm; Right?; Great; Ooh?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Mm-hmm; Right?; Great; Ooh?"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Mm-hmm; Right?; Great; Ooh?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Mm-hmm; Right?; Great; Ooh?"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Mm-hmm. Great. Right?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Mm-hmm. Great. Right?"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Mm-hmm. Great. Right?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Mm-hmm. Great. Right?"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Great, thanks\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Great, thanks"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Great, thanks\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Great, thanks"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Great, how would you scale that?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Great, how would you scale that?"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Great, how would you scale that?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Great, how would you scale that?"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Rightly\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Rightly"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Rightly\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Rightly"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Oklahoma\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Oklahoma"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Oklahoma\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Oklahoma"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Simple\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Simple"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Simple\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Simple"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"legalize\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "legalize"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"legalize\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "legalize"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"m\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "m"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"m\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "m"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"mmm\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "mmm"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"mmm\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "mmm"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Yesterday\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Yesterday"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Yesterday\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Yesterday"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"goodness\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "goodness"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"goodness\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "goodness"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Right… okay — sure\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Right… okay — sure"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Right… okay — sure\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Right… okay — sure"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Right okay\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Right okay"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Right okay\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Right okay"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"right ok\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "right ok"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"right ok\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "right ok"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"certoé\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "certoé"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"certoé\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "certoé"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"oké\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "oké"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"oké\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "oké"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"ok_\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "ok_"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"ok_\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "ok_"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"ok1\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "ok1"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"ok1\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "ok1"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Uh huh?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Uh huh?"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Uh huh?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Uh huh?"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"surely\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "surely"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"surely\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "surely"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Walk me through a production incident.\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Walk me through a production incident."
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Walk me through a production incident.\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Walk me through a production incident."
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Walk us through it\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Walk us through it"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Walk us through it\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Walk us through it"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Como você testaria isso?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Como você testaria isso?"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Como você testaria isso?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Como você testaria isso?"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"como você testaria isso\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "como você testaria isso"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"como você testaria isso\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "como você testaria isso"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Why this database\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Why this database"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Why this database\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Why this database"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Why?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Why?"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Why?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Why?"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"why\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "why"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"why\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "why"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Right join or left join?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Right join or left join?"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Right join or left join?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Right join or left join?"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Thanks for joining.\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Thanks for joining."
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Thanks for joining.\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Thanks for joining."
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"How would you handle it if\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "How would you handle it if"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"How would you handle it if\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "How would you handle it if"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"How would you handle it if?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "How would you handle it if?"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"How would you handle it if?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "How would you handle it if?"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Tell me about the…\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Tell me about the…"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Tell me about the…\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Tell me about the…"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Tell me about the...\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Tell me about the..."
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Tell me about the...\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Tell me about the..."
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Tell me about yourself\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Tell me about yourself"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Tell me about yourself\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Tell me about yourself"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"tell us why\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "tell us why"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"tell us why\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "tell us why"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"What\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "What"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"What\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "What"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"What is\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "What is"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"What is\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "What is"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"So. What is next\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "So. What is next"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"So. What is next\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "So. What is next"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Nice! Describe your last project\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Nice! Describe your last project"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Nice! Describe your last project\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Nice! Describe your last project"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Explain CAP\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Explain CAP"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Explain CAP\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Explain CAP"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Design a URL shortener. How would you scale redirects?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Design a URL shortener. How would you scale redirects?"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Design a URL shortener. How would you scale redirects?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Design a URL shortener. How would you scale redirects?"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Implement a queue\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Implement a queue"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Implement a queue\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Implement a queue"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Can you\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Can you"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Can you\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Can you"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Can you hear me\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Can you hear me"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Can you hear me\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Can you hear me"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"could you elaborate\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "could you elaborate"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"could you elaborate\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "could you elaborate"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Would you use Kafka?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Would you use Kafka?"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Would you use Kafka?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Would you use Kafka?"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Which one and\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Which one and"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Which one and\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Which one and"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Which one and?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Which one and?"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Which one and?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Which one and?"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Do you like it?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Do you like it?"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Do you like it?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Do you like it?"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Do you like it\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Do you like it"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Do you like it\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Do you like it"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Quais os riscos\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Quais os riscos"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Quais os riscos\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Quais os riscos"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Por que isso\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Por que isso"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Por que isso\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Por que isso"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"por que\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "por que"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"por que\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "por que"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Conte sobre você\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Conte sobre você"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Conte sobre você\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Conte sobre você"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Descreva o sistema\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Descreva o sistema"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Descreva o sistema\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Descreva o sistema"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Explique porque\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Explique porque"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Explique porque\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Explique porque"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Is it fast？\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Is it fast？"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Is it fast？\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Is it fast？"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Is it fast？  \")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Is it fast？  "
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Is it fast？  \")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Is it fast？  "
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"「なぜ？」\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "「なぜ？」"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"「なぜ？」\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "「なぜ？」"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Somehow it works\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Somehow it works"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Somehow it works\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Somehow it works"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"showcase this\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "showcase this"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"showcase this\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "showcase this"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"I know how it works\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "I know how it works"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"I know how it works\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "I know how it works"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"OK. how it works\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "OK. how it works"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"OK. how it works\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "OK. how it works"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Really?how\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Really?how"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Really?how\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Really?how"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Because\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Because"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Because\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Because"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"the\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "the"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"the\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "the"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"with?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "with?"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"with?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "with?"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"when\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "when"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"when\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "when"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"se\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "se"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"se\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "se"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"que.\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "que."
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"que.\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "que."
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"nose\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "nose"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"nose\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "nose"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"What happens if that cache goes down?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "What happens if that cache goes down?"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"What happens if that cache goes down?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "What happens if that cache goes down?"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"We shipped it..\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "We shipped it.."
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"We shipped it..\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "We shipped it.."
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"What about it..\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "What about it.."
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"What about it..\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "What about it.."
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Hmm, what do you think\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Hmm, what do you think"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Hmm, what do you think\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Hmm, what do you think"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Mm-hmm. Great. Right?\\nWhat about caching?\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Mm-hmm. Great. Right?\nWhat about caching?"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Mm-hmm. Great. Right?\\nWhat about caching?\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Mm-hmm. Great. Right?\nWhat about caching?"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"Describe\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Describe"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"Describe\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Describe"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"describe\\tit\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "describe\tit"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"describe\\tit\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "describe\tit"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"explainthis\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "explainthis"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"explainthis\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "explainthis"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"HOW DO YOU TEST\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "HOW DO YOU TEST"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"HOW DO YOU TEST\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "HOW DO YOU TEST"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"What İs this\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "What İs this"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"What İs this\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "What İs this"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\"ſure\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "ſure"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"ſure\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "ſure"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"K\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "K"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"K\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "K"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"okİ\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "okİ"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"okİ\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "okİ"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"Great﻿Great\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "Great﻿Great"
+      },
+      "output": true
+    },
+    {
+      "name": "isInterviewPrompt(\"Great﻿Great\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "Great﻿Great"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"GreatGreat\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "GreatGreat"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"GreatGreat\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "GreatGreat"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"whatx\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "whatx"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"whatx\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "whatx"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"what x\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "what x"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"what x\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "what x"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\". what x\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": ". what x"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\". what x\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": ". what x"
+      },
+      "output": true
+    },
+    {
+      "name": "isAcknowledgment(\".what x\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": ".what x"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\".what x\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": ".what x"
+      },
+      "output": false
+    },
+    {
+      "name": "isAcknowledgment(\"! ? why x\")",
+      "fn": "isAcknowledgment",
+      "input": {
+        "text": "! ? why x"
+      },
+      "output": false
+    },
+    {
+      "name": "isInterviewPrompt(\"! ? why x\")",
+      "fn": "isInterviewPrompt",
+      "input": {
+        "text": "! ? why x"
+      },
+      "output": true
+    }
+  ]
+}

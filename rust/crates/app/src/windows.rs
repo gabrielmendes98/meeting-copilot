@@ -86,16 +86,35 @@ pub fn create_workspace(store: Entity<Store>, x: f32, y: f32, cx: &mut App) -> a
     Ok((handle, view, hwnd))
 }
 
-/// Overlay max height: 55% of the work area (`overlayMaxHeight`).
-pub fn overlay_max_height(hwnd: isize) -> f32 {
+/// Overlay max height in logical pixels: 55% of the work area (`overlayMaxHeight`).
+pub fn overlay_max_height(hwnd: isize, scale: f32) -> f32 {
     let (x, y, _, _) = win::window_rect(hwnd);
     let (_, _, _, ah) = win::work_area_at(x, y);
-    (ah as f32 * 0.55).round()
+    (ah as f32 / scale * 0.55).round()
 }
 
-/// Keeps the overlay window as tall as its content (`resizeOverlay`). Height changes go
-/// through GPUI's own `resize` (it ignores sizes set behind its back); positions are
-/// clamped to the work area afterwards with Win32.
+/// Resizes the overlay to its content (`resizeOverlay`) and keeps it on the work area.
+/// Height changes go through GPUI's own `resize` (it ignores sizes set behind its back).
+pub fn fit_overlay(window: &mut Window, content: f32) {
+    let Some(hwnd) = win::hwnd_of(window) else { return };
+    if content <= 0. || !win::visible(hwnd) {
+        return;
+    }
+    let scale = window.scale_factor();
+    let want = content.max(OVERLAY_MIN_HEIGHT).min(overlay_max_height(hwnd, scale)).ceil();
+    let (x, y, w, h) = win::client_rect(hwnd);
+    if (want * scale - h as f32).abs() <= scale {
+        return;
+    }
+    window.resize(size(px(OVERLAY_WIDTH), px(want)));
+    let (ax, ay, aw, ah) = win::work_area_at(x, y);
+    let r = copilot_layout(x, y, w, (want * scale).round() as i32, ax, ay, aw, ah);
+    if (r.0, r.1) != (x, y) {
+        win::move_client(hwnd, r.0, r.1);
+    }
+}
+
+/// Catches content changes the view did not report (a window shown again, a new display).
 pub fn start_overlay_autosize(cx: &mut App) {
     cx.spawn(async move |cx| {
         loop {
@@ -103,23 +122,9 @@ pub fn start_overlay_autosize(cx: &mut App) {
             cx.update(|cx| {
                 let Some(windows) = cx.try_global::<AppWindows>() else { return };
                 let Some((handle, view, hwnd)) = windows.overlay.clone() else { return };
-                if !win::visible(hwnd) {
-                    return;
-                }
-                let content = view.read(cx).content_height;
-                if content <= 0. {
-                    return;
-                }
-                let max = overlay_max_height(hwnd);
-                let want = content.max(OVERLAY_MIN_HEIGHT).min(max).ceil();
-                let (x, y, w, h) = win::client_rect(hwnd);
-                if (want as i32 - h).abs() > 1 {
-                    let _ = handle.update(cx, |_, window, _| window.resize(size(px(w as f32), px(want))));
-                    let (ax, ay, aw, ah) = win::work_area_at(x, y);
-                    let r = copilot_layout(x, y, w, want as i32, ax, ay, aw, ah);
-                    if (r.0, r.1) != (x, y) {
-                        win::move_client(hwnd, r.0, r.1);
-                    }
+                if win::visible(hwnd) {
+                    let content = view.read(cx).content_height;
+                    let _ = handle.update(cx, |_, window, _| fit_overlay(window, content));
                 }
             });
         }

@@ -85,7 +85,8 @@ mod imp {
     /// so the foreground window (and keyboard focus) stays where it was.
     pub fn show_no_activate(raw: isize) -> Result<(), String> {
         let hwnd = window(raw)?;
-        let _ = unsafe { ShowWindow(hwnd, SW_SHOWNOACTIVATE) };
+        // SW_SHOWNOACTIVATE would also restore a maximized or minimized window.
+        let _ = unsafe { ShowWindow(hwnd, SW_SHOWNA) };
         Ok(())
     }
 
@@ -172,13 +173,32 @@ mod imp {
     /// `WDA_MONITOR` (captured as black) like Electron. The window must belong to this process.
     pub fn set_exclude_from_capture(raw: isize, on: bool) -> Result<(), String> {
         let hwnd = window(raw)?;
-        if !on {
-            return unsafe { SetWindowDisplayAffinity(hwnd, WDA_NONE) }
-                .map_err(|e| os_error("SetWindowDisplayAffinity", e));
+        let mut before = 0u32;
+        let _ = unsafe { GetWindowDisplayAffinity(hwnd, &mut before) };
+        let result = if on {
+            unsafe { SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) }
+                .or_else(|_| unsafe { SetWindowDisplayAffinity(hwnd, WDA_MONITOR) })
+        } else {
+            unsafe { SetWindowDisplayAffinity(hwnd, WDA_NONE) }
+        };
+        if on || before != 0 {
+            realign(raw);
         }
-        unsafe { SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) }
-            .or_else(|_| unsafe { SetWindowDisplayAffinity(hwnd, WDA_MONITOR) })
-            .map_err(|e| os_error("SetWindowDisplayAffinity", e))
+        result.map_err(|e| os_error("SetWindowDisplayAffinity", e))
+    }
+
+    /// After a display-affinity change DWM draws a window with a custom frame from its outer
+    /// edge (8 px too far left, with a see-through strip on the right) until it next moves.
+    pub fn realign(raw: isize) {
+        let Ok(hwnd) = window(raw) else { return };
+        let mut rect = RECT::default();
+        if !unsafe { IsWindowVisible(hwnd) }.as_bool() || unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
+            return;
+        }
+        let flags = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        for x in [rect.left + 1, rect.left] {
+            let _ = unsafe { SetWindowPos(hwnd, None, x, rect.top, 0, 0, flags) };
+        }
     }
 
     /// The window's display affinity (`GetWindowDisplayAffinity`): `0` none, `1` monitor,
@@ -316,6 +336,7 @@ mod imp {
     pub fn foreground() -> Option<isize> { None }
     pub fn work_area_for(_bounds: Rect) -> Result<Rect, String> { unsupported() }
     pub fn focus(_hwnd: isize) -> bool { false }
+    pub fn realign(_hwnd: isize) {}
 }
 
 /// Whether `inner` lies entirely inside `outer`.

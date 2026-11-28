@@ -2,6 +2,7 @@
 //!
 //! Routes (see `docs/ARCHITECTURE.md`, section copilot-mock):
 //! - `POST /v1/chat/completions`: streamed (SSE) or plain Chat Completions with canned replies
+//! - `POST /v1/responses`: streamed Responses (the Ultrafast tier), same replies
 //! - `POST /v1/audio/transcriptions`, `POST /openai/v1/audio/transcriptions`: multipart WAV upload
 //! - `GET /health`
 //! - `GET /__requests` (last 50 API requests), `DELETE /__requests` (clear and rewind the script)
@@ -126,6 +127,7 @@ pub fn app(config: MockConfig) -> Router {
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/v1/chat/completions", post(chat::chat_completions))
+        .route("/v1/responses", post(chat::responses))
         .route(
             "/v1/audio/transcriptions",
             post(transcription::transcriptions),

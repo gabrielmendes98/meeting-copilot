@@ -1,4 +1,5 @@
-//! `POST /v1/chat/completions`: streamed (SSE) and non-streamed Chat Completions.
+//! `POST /v1/chat/completions`: streamed (SSE) and non-streamed Chat Completions, and
+//! `POST /v1/responses`: streamed Responses.
 
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -177,6 +178,119 @@ pub async fn chat_completions(
     response
 }
 
+/// A Responses body as the equivalent Chat Completions body.
+fn responses_as_chat(body: &[u8]) -> Result<Vec<u8>, ApiError> {
+    let Ok(root) = serde_json::from_slice::<Value>(body) else {
+        return Err(ApiError::invalid(
+            "We could not parse the JSON body of your request. The body must be a JSON object.",
+        ));
+    };
+    let Some(input) = root.get("input").and_then(Value::as_array) else {
+        return Err(ApiError::missing("input"));
+    };
+    let mut messages = vec![json!({ "role": "system", "content": root.get("instructions") })];
+    messages.extend(input.iter().cloned());
+    Ok(json!({
+        "model": root.get("model"),
+        "stream": root.get("stream"),
+        "reasoning_effort": root.get("reasoning").and_then(|r| r.get("effort")),
+        "messages": messages,
+    })
+    .to_string()
+    .into_bytes())
+}
+
+/// Responses, always streamed.
+pub async fn responses(
+    State(state): State<Arc<AppState>>,
+    uri: Uri,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let mut record = RecordedRequest::new("POST", uri.path());
+    let parsed = responses_as_chat(&body).and_then(|chat| parse_chat(&chat));
+    if let Ok(request) = &parsed {
+        record.model = Some(request.model.clone());
+        record.image_count = request.prompt.images;
+        record.note("stream", request.stream);
+        record.note("reasoning_effort", request.reasoning_effort.clone());
+        record.note("messages", request.messages.clone());
+        if let Some(question) = question_of(&request.prompt.user_text) {
+            record.note("question", excerpt(&question));
+        }
+    }
+    let response = match respond_with_events(&state, &headers, parsed, &mut record) {
+        Ok(response) => response,
+        Err(error) => {
+            record.error = Some(error.message.clone());
+            error.into_response()
+        }
+    };
+    record.status = response.status().as_u16();
+    state.record(record);
+    response
+}
+
+fn respond_with_events(
+    state: &AppState,
+    headers: &HeaderMap,
+    parsed: Result<ChatRequest, ApiError>,
+    record: &mut RecordedRequest,
+) -> Result<Response, ApiError> {
+    record.auth = crate::error::auth_state(headers);
+    check_auth(headers)?;
+    if let Some(forced) = forced_status(headers)? {
+        return Err(forced);
+    }
+    let request = parsed?;
+    let finish = finish_override(headers)?;
+    let refusal = wants_refusal(headers);
+    let delay = delay_override(headers)?
+        .map(Duration::from_millis)
+        .unwrap_or(state.config.delay);
+    let kind = replies::classify(&request.prompt);
+    let full = replies::reply(kind, &request.prompt);
+    record.note(
+        "reply_kind",
+        if refusal { "refusal" } else { kind.as_str() },
+    );
+    record.note("finish_reason", finish);
+    let reply = Reply::new(&full, finish, refusal);
+    Ok(sse(response_events(&reply), delay))
+}
+
+/// The Responses events of a reply: one text delta per word, then how it ended.
+fn response_events(reply: &Reply) -> Vec<String> {
+    let event = |value: Value| {
+        format!(
+            "event: {}\ndata: {value}\n\n",
+            value["type"].as_str().unwrap_or_default()
+        )
+    };
+    let kind = if reply.refusal {
+        "response.refusal.delta"
+    } else {
+        "response.output_text.delta"
+    };
+    let mut events = vec![event(json!({ "type": "response.created", "response": {} }))];
+    events.extend(
+        reply
+            .chunks
+            .iter()
+            .map(|chunk| event(json!({ "type": kind, "delta": chunk }))),
+    );
+    events.push(event(match reply.finish {
+        "stop" => json!({ "type": "response.completed", "response": { "service_tier": "ultrafast" } }),
+        "length" => {
+            json!({ "type": "response.incomplete", "response": { "incomplete_details": { "reason": "max_output_tokens" } } })
+        }
+        other => {
+            json!({ "type": "response.incomplete", "response": { "incomplete_details": { "reason": other } } })
+        }
+    }));
+    events
+}
+
 fn question_of(user_text: &str) -> Option<String> {
     let value: Value = serde_json::from_str(user_text).ok()?;
     value.get("question")?.as_str().map(str::to_string)
@@ -348,7 +462,10 @@ fn stream_events(meta: &Meta, reply: &Reply, usage: Option<Value>) -> Vec<String
 }
 
 fn stream_response(meta: &Meta, reply: &Reply, usage: Option<Value>, delay: Duration) -> Response {
-    let events = stream_events(meta, reply, usage);
+    sse(stream_events(meta, reply, usage), delay)
+}
+
+fn sse(events: Vec<String>, delay: Duration) -> Response {
     let stream = futures_util::stream::iter(events.into_iter().enumerate()).then(
         move |(i, event)| async move {
             if i > 0 && !delay.is_zero() {

@@ -100,7 +100,7 @@ fn ask_instructions_follow_the_original_order() {
     assert_eq!(
         request.instructions,
         format!(
-            "{ASK_PROMPT}\nMode\n{CODING_RESPONSE_RULES}\n{SMART_PROMPT}\n{NO_QUESTION_PROMPT}{}",
+            "{ASK_PROMPT}\nMode\n{INTERVIEW_PROMPT}\n{CODING_RESPONSE_RULES}\n{SMART_PROMPT}\n{NO_QUESTION_PROMPT}{}",
             response_language("Portuguese")
         )
     );
@@ -214,16 +214,16 @@ fn payload_matches_json_stringify_for_escapes_and_unicode() {
         ..AskInput::default()
     });
     // Node: JSON.stringify(payload) for the same input.
-    let expected = "{\"question\":\"Q \\\"quoted\\\" \\\\ back\\nline\\t\\u0001\\u001f\u{7f}\u{2028}\u{2029} \u{e9} \u{1f600} </script> \\b\\f\\r\",\"conversation\":[{\"question\":\"a\\u0000\",\"answer\":\"b\u{1f600}\"}],\"transcript\":\"x\u{1f600}\",\"reference\":\"ref \u{a0}\"}";
+    let expected = "{\"reference\":\"ref \u{a0}\",\"conversation\":[{\"question\":\"a\\u0000\",\"answer\":\"b\u{1f600}\"}],\"transcript\":\"x\u{1f600}\",\"question\":\"Q \\\"quoted\\\" \\\\ back\\nline\\t\\u0001\\u001f\u{7f}\u{2028}\u{2029} \u{e9} \u{1f600} </script> \\b\\f\\r\"}";
     assert_eq!(text, expected);
 }
 
 #[test]
 fn payload_omits_undefined_fields_and_keeps_empty_ones() {
     let (_, text) = ask(AskInput { transcript: Some(String::new()), ..AskInput::default() });
-    assert_eq!(text, "{\"question\":\"\",\"transcript\":\"\"}");
+    assert_eq!(text, "{\"transcript\":\"\",\"question\":\"\"}");
     let (_, text) = ask(AskInput { question: "q".into(), history: Some(Vec::new()), ..AskInput::default() });
-    assert_eq!(text, "{\"question\":\"q\",\"conversation\":[]}");
+    assert_eq!(text, "{\"conversation\":[],\"question\":\"q\"}");
 }
 
 #[test]
@@ -241,12 +241,12 @@ fn payload_slices_utf16_units_like_javascript() {
     });
     // Node: the first turn is dropped by slice(-8), the 24,000-unit answer cut and the
     // 80,000-unit transcript cut each split the emoji, leaving lone surrogates.
-    let mut expected = String::from("{\"question\":\"q\",\"conversation\":[");
+    let mut expected = String::from("{\"reference\":\"r\",\"conversation\":[");
     for i in 1..8 {
         expected.push_str(&format!("{{\"question\":\"q{i}\",\"answer\":\"a{i}\"}},"));
     }
     expected.push_str(&format!(
-        "{{\"question\":\"q8\",\"answer\":\"{}\\ud83d\"}}],\"transcript\":\"\\ude00{}\",\"reference\":\"r\"}}",
+        "{{\"question\":\"q8\",\"answer\":\"{}\\ud83d\"}}],\"transcript\":\"\\ude00{}\",\"question\":\"q\"}}",
         "x".repeat(23_999),
         "b".repeat(79_999)
     ));
@@ -255,7 +255,7 @@ fn payload_slices_utf16_units_like_javascript() {
 
     // Archive questions keep the whole transcript.
     let (_, text) = ask(AskInput { question: "q".into(), transcript: Some(transcript), archive: true, ..AskInput::default() });
-    assert_eq!(text, format!("{{\"question\":\"q\",\"transcript\":\"\u{1f600}{}\"}}", "b".repeat(79_999)));
+    assert_eq!(text, format!("{{\"transcript\":\"\u{1f600}{}\",\"question\":\"q\"}}", "b".repeat(79_999)));
 }
 
 #[test]

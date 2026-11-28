@@ -123,6 +123,14 @@
       "output": "cmd+enter"
     },
     {
+      "name": "darwin \"Alt+Shift+I\"",
+      "input": {
+        "value": "Alt+Shift+I",
+        "platform": "darwin"
+      },
+      "output": "alt+shift+i"
+    },
+    {
       "name": "darwin \"CommandOrControl+R\"",
       "input": {
         "value": "CommandOrControl+R",
@@ -681,6 +689,14 @@
         "platform": "win32"
       },
       "output": "ctrl+enter"
+    },
+    {
+      "name": "win32 \"Alt+Shift+I\"",
+      "input": {
+        "value": "Alt+Shift+I",
+        "platform": "win32"
+      },
+      "output": "alt+shift+i"
     },
     {
       "name": "win32 \"CommandOrControl+R\"",

@@ -4,7 +4,8 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use copilot_ai::live::{LiveEvent, LiveSession};
+use copilot_ai::auto_answer::{self, QuietTurn};
+use copilot_ai::live::{LiveEvent, LiveOptions, LiveSession};
 use copilot_ai::request::{self, AskInput, ChatTurn};
 use copilot_core::{AudioSource, Env};
 use gpui_kit::*;
@@ -32,6 +33,8 @@ pub enum Action {
     NewChatShortcut,
     AskShortcut,
     ImproveSolution,
+    /// IMPROVE_SOLUTION_HOTKEY: the same, with errors shown in the overlay.
+    ImproveSolutionShortcut,
     SetScreenContext(bool),
     // Screenshots.
     Screenshot,
@@ -58,7 +61,6 @@ pub enum Action {
     CopyReply,
     CopyTranscript,
     CopyText(String),
-    Notify { text: String, error: bool },
     // Settings.
     SaveSettings(Vec<(String, String)>),
     // History (`app-history-*`).
@@ -116,6 +118,14 @@ pub enum StoreEvent {
     MeetingClosed,
     HistoryAnswer(String),
     ContextTextSaved(String),
+    /// Documents were added to the context library.
+    ContextImported,
+    /// Saved meetings changed (`onHistoryChanged`).
+    HistoryChanged,
+    /// A mode was saved and activated; `None` when the save failed.
+    ModeSaved(bool),
+    /// `askHistory` failed.
+    HistoryAnswerFailed,
     Quit,
 }
 
@@ -124,15 +134,29 @@ pub struct Store {
     pub services: Option<Services>,
     pub overlay_suppressed: bool,
     pub stealth_transition: bool,
+    /// Auto-answer: the pause being waited for or answered (`quietTurn`).
+    quiet: QuietTurn,
+    /// A pause that came while something else was running (`pendingQuietTurn`).
+    pending_quiet: Option<u64>,
+    /// How much of the transcript has been answered (`answeredThrough`).
+    answered_through: usize,
 }
 
 impl EventEmitter<StoreEvent> for Store {}
 
-const LISTENING_START_TIMEOUT: Duration = Duration::from_secs(20);
+const IMPROVE_NEEDS_SOLUTION: &str = "Ask for a solution first.";
 
 impl Store {
     pub fn new(state: AppState) -> Self {
-        Self { state, services: None, overlay_suppressed: false, stealth_transition: false }
+        Self {
+            state,
+            services: None,
+            overlay_suppressed: false,
+            stealth_transition: false,
+            quiet: QuietTurn::default(),
+            pending_quiet: None,
+            answered_through: 0,
+        }
     }
 
     pub fn with_services(state: AppState, services: Services) -> Self {
@@ -317,7 +341,6 @@ impl Store {
                     self.notify_user(e, true, cx);
                 }
             }
-            Action::Notify { text, error } => self.notify_user(text, error, cx),
             Action::CopyText(text) => {
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
                 self.notify_user("Transcript copied.", false, cx);
@@ -367,12 +390,16 @@ impl Store {
                 }
             }
             Action::AskShortcut => self.ask_shortcut(cx),
-            Action::ImproveSolution => {
+            Action::ImproveSolution | Action::ImproveSolutionShortcut => {
                 if self.state.busy {
                     return;
                 }
                 if self.state.conversation.is_empty() {
-                    self.notify_user("Ask for a solution first.", true, cx);
+                    if matches!(action, Action::ImproveSolutionShortcut) {
+                        self.send_state(Status::Error, IMPROVE_NEEDS_SOLUTION, None, cx);
+                    } else {
+                        self.notify_user(IMPROVE_NEEDS_SOLUTION, true, cx);
+                    }
                     return;
                 }
                 self.run_chat(copilot_ai::prompts::IMPROVE_SOLUTION_QUESTION.to_string(), false, true, cx);
@@ -388,7 +415,9 @@ impl Store {
                     Some(Some(ids)) => ModeReferences::Set(ids),
                 };
                 let result = self.svc().modes.save(id.as_deref(), &title, &instructions, refs);
+                let saved = result.is_ok();
                 self.after_mode_change(result, cx);
+                cx.emit(StoreEvent::ModeSaved(saved));
             }
             Action::DeleteMode(id) => {
                 let result = self.svc().modes.remove(&id);
@@ -408,7 +437,7 @@ impl Store {
                     Ok(m) => {
                         self.notify_user("Meeting saved.", false, cx);
                         cx.emit(StoreEvent::MeetingOpened { id: m.id, title: m.title, notes: m.notes, transcript: m.transcript });
-                        self.search_meetings(String::new(), cx);
+                        cx.emit(StoreEvent::HistoryChanged);
                     }
                     Err(e) => self.notify_user(e, true, cx),
                 }
@@ -423,7 +452,7 @@ impl Store {
                     Ok(()) => {
                         cx.emit(StoreEvent::MeetingClosed);
                         self.notify_user("Meeting deleted.", false, cx);
-                        self.search_meetings(String::new(), cx);
+                        cx.emit(StoreEvent::HistoryChanged);
                     }
                     Err(e) => self.notify_user(e, true, cx),
                 }
@@ -519,6 +548,7 @@ impl Store {
     }
 
     fn clear_chat(&mut self, cx: &mut Context<Self>) {
+        self.quiet.cancel();
         if self.state.busy {
             return self.notify_user("Wait for the current action to finish.", true, cx);
         }
@@ -581,6 +611,8 @@ impl Store {
         };
         let previous = self.state.transcript.clone();
         let paused = self.svc().paused_transcript.clone();
+        self.quiet.cancel();
+        self.answered_through = if self.state.session_started_at.is_none() { 0 } else { paused.len() };
         self.state.transcript = if self.state.session_started_at.is_none() { String::new() } else { paused };
         let hint = self.listening_hint();
         self.send_state(Status::Recording, format!("Listening… {hint}"), None, cx);
@@ -597,9 +629,11 @@ impl Store {
                 return self.send_state(Status::Error, e, None, cx);
             }
         };
+        let auto_answer = self.auto_answer_enabled();
         let (session, mut events) = {
             let _guard = self.svc().runtime.enter();
-            LiveSession::start(rx, source, Arc::new(transcriber))
+            let options = LiveOptions { monitor_activity: auto_answer, ..LiveOptions::default() };
+            LiveSession::start_with(rx, source, Arc::new(transcriber), options)
         };
         let session = Arc::new(session);
         let s = self.svc();
@@ -623,7 +657,9 @@ impl Store {
                 let alive = this.update(cx, |store, cx| {
                     match event {
                         LiveEvent::Transcript(text) => store.update_transcript(&text),
+                        LiveEvent::Activity => return store.heard_activity(cx),
                         LiveEvent::Error(message) => {
+                            store.quiet.cancel();
                             let transcript = store.state.transcript.clone();
                             store.svc().paused_transcript = transcript;
                             store.teardown_capture();
@@ -638,7 +674,6 @@ impl Store {
             }
         })
         .detach();
-        let _ = LISTENING_START_TIMEOUT;
     }
 
     fn teardown_capture(&mut self) {
@@ -654,6 +689,7 @@ impl Store {
 
     /// `stopListening(pause)`: flush the last words, stop, and archive unless pausing.
     fn stop_listening(&mut self, pause: bool, cx: &mut Context<Self>) {
+        self.quiet.cancel();
         if self.state.busy {
             return;
         }
@@ -732,7 +768,7 @@ impl Store {
             Ok(m) => m,
             Err(e) => return self.notify_user(e, true, cx),
         };
-        self.search_meetings(String::new(), cx);
+        cx.emit(StoreEvent::HistoryChanged);
         let Ok(provider) = self.svc().provider() else { return };
         let language = self.svc().output_language();
         let job = self.svc().runtime.spawn(async move { copilot_ai::notes::meeting_notes(provider.as_ref(), &meeting.transcript, &language).await.map(|n| (meeting, n)) });
@@ -742,7 +778,7 @@ impl Store {
                     if !notes.is_empty() {
                         let _ = store.svc().history.edit(&meeting.id, &meeting.title, &notes);
                     }
-                    store.search_meetings(String::new(), cx);
+                    cx.emit(StoreEvent::HistoryChanged);
                 });
             }
         })
@@ -773,9 +809,94 @@ impl Store {
         Ok(())
     }
 
+    // ---------- auto-answer ----------
+
+    /// `AUTO_ANSWER` works on system audio only.
+    fn auto_answer_enabled(&mut self) -> bool {
+        let env = &self.svc().env;
+        let setting = |key: &str, default: &str| env.get(key).filter(|v| !v.is_empty()).cloned().unwrap_or_else(|| default.into());
+        setting("AUTO_ANSWER", "off") == "on" && setting("AUDIO_SOURCE", "system") == "system"
+    }
+
+    /// `autoAnswerMode`: interview templates and custom modes.
+    fn auto_answer_mode(&self) -> bool {
+        self.state.active_mode().is_some_and(|mode| mode.group.as_deref() == Some(copilot_core::modes::LOOKING_FOR_WORK) || !mode.built_in)
+    }
+
+    fn may_answer(&self, turn: u64) -> bool {
+        self.quiet.is_current(turn) && self.listening() && self.auto_answer_mode()
+    }
+
+    /// `transcription.onActivity`: wait for the speaker to finish.
+    fn heard_activity(&mut self, cx: &mut Context<Self>) {
+        if !self.auto_answer_enabled() {
+            return;
+        }
+        let turn = self.quiet.activity();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(auto_answer::QUIET).await;
+            let _ = this.update(cx, |s, cx| s.answer_after_pause(turn, cx));
+        })
+        .detach();
+    }
+
+    /// Answers a pause that came while something else was running (`setBusy(false)`).
+    pub fn resume_quiet_turn(&mut self, cx: &mut Context<Self>) {
+        if !self.state.busy
+            && let Some(turn) = self.pending_quiet.take()
+        {
+            self.answer_after_pause(turn, cx);
+        }
+    }
+
+    /// `answerAfterPause`.
+    fn answer_after_pause(&mut self, turn: u64, cx: &mut Context<Self>) {
+        if !self.may_answer(turn) || self.state.session_started_at.is_none() {
+            return;
+        }
+        if self.state.busy {
+            self.pending_quiet = Some(turn);
+            return;
+        }
+        let Some(live) = self.svc().live.clone() else { return };
+        let flush = self.svc().runtime.spawn(async move { live.flush_and_transcript().await });
+        cx.spawn(async move |this, cx| {
+            let result = flush.await.map_err(|e| e.to_string()).and_then(|r| r);
+            let _ = this.update(cx, |s, cx| {
+                let segment = match result {
+                    Ok(segment) => segment,
+                    Err(e) if s.quiet.is_current(turn) => return s.send_state(Status::Error, e, None, cx),
+                    Err(_) => return,
+                };
+                if !s.may_answer(turn) {
+                    return;
+                }
+                if s.state.busy {
+                    s.pending_quiet = Some(turn);
+                    return;
+                }
+                s.update_transcript(&segment);
+                cx.notify();
+                let from = s.answered_through.max(s.svc().context_starts_at);
+                let prompt = slice_from(&s.state.transcript, from).trim().to_string();
+                if auto_answer::is_acknowledgment(&prompt) {
+                    s.answered_through = s.state.transcript.len();
+                } else if auto_answer::is_interview_prompt(&prompt) {
+                    s.ask(prompt, false, false, Some(turn), cx);
+                }
+            });
+        })
+        .detach();
+    }
+
     /// `runChat`.
     fn run_chat(&mut self, question: String, use_screen: bool, smart: bool, cx: &mut Context<Self>) {
-        if self.state.busy {
+        self.ask(question, use_screen, smart, None, cx);
+    }
+
+    /// `runChat`, for the user or for the pause `turn` (whose words are already transcribed).
+    fn ask(&mut self, question: String, use_screen: bool, smart: bool, turn: Option<u64>, cx: &mut Context<Self>) {
+        if self.state.busy || turn.is_some_and(|turn| !self.quiet.is_current(turn)) {
             return;
         }
         if let Err(e) = self.assert_agent_ready() {
@@ -795,17 +916,11 @@ impl Store {
         let mode = self.svc().modes.active();
         let reference = match self.svc().context.agent_context(mode.reference_ids.as_deref()) {
             Ok(r) => r,
-            Err(e) => {
-                self.state.busy = false;
-                self.state.chat_active = false;
-                return self.send_state(Status::Error, e, None, cx);
-            }
+            Err(e) => return self.finish_chat_error(e, &question, cx),
         };
         let history: Vec<ChatTurn> = self.state.conversation.iter().map(|t| ChatTurn { question: t.question.clone(), answer: t.answer.clone() }).collect();
         let language = self.svc().output_language();
-        let live = self.svc().live.clone();
-        let session = self.state.session_started_at.is_some();
-        let context_starts_at = self.svc().context_starts_at;
+        let live = self.svc().live.clone().filter(|_| turn.is_none());
         let handle = self.svc().runtime.handle().clone();
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -814,6 +929,7 @@ impl Store {
             if use_screen {
                 let restore = cx.update(hide_windows_for_capture);
                 cx.background_executor().timer(Duration::from_millis(100)).await;
+                win::flush_composition();
                 let shot = context_display_png();
                 cx.update(|cx| restore_windows_after_capture(restore, cx));
                 match shot {
@@ -830,19 +946,35 @@ impl Store {
             }
             // Flush the latest words before asking (`transcription.flushAndTranscript()`).
             if let Some(live) = live.filter(|l| l.active()) {
-                if let Ok(Ok(text)) = handle.spawn(async move { live.flush_and_transcript().await }).await {
-                    let _ = this.update(cx, |s, _| s.update_transcript(&text));
+                match handle.spawn(async move { live.flush_and_transcript().await }).await.map_err(|e| e.to_string()).and_then(|r| r) {
+                    Ok(text) => {
+                        let _ = this.update(cx, |s, _| s.update_transcript(&text));
+                    }
+                    Err(e) => {
+                        let _ = this.update(cx, |s, cx| if cancel.is_cancelled() { s.finish_chat_cancelled(previous_reply, &question, cx) } else { s.finish_chat_error(e, &question, cx) });
+                        return;
+                    }
                 }
             }
-            let transcript = this
-                .update(cx, |s, cx| {
-                    s.send_state(Status::Thinking, "Thinking…", Some("Ask AI"), cx);
-                    session.then(|| slice_from(&s.state.transcript, context_starts_at))
-                })
-                .ok()
-                .flatten();
+            let prepared = this.update(cx, |s, cx| {
+                let transcript = s.state.transcript.clone();
+                let starts_at = s.svc().context_starts_at;
+                let in_session = s.state.session_started_at.is_some();
+                // Without a typed question, the words since the last answer are the question.
+                let spoken = if in_session { utf16_suffix(slice_from(&transcript, starts_at.max(s.answered_through)).trim(), 8_000).to_string() } else { String::new() };
+                let asked = if !question.is_empty() {
+                    question.clone()
+                } else if use_screen {
+                    String::new()
+                } else {
+                    spoken
+                };
+                s.send_state(Status::Thinking, "Thinking…", Some("Ask AI"), cx);
+                (transcript.len(), asked, in_session.then(|| slice_from(&transcript, starts_at)))
+            });
+            let Ok((transcript_end, asked, transcript)) = prepared else { return };
             let input = AskInput {
-                question: question.clone(),
+                question: asked.clone(),
                 transcript,
                 history: Some(history),
                 mode: Some(mode.instructions.clone()),
@@ -869,8 +1001,9 @@ impl Store {
                 }
                 match result {
                     Ok(answer) if !answer.is_empty() => {
-                        let asked = if !question.is_empty() {
-                            question.clone()
+                        s.answered_through = transcript_end;
+                        let asked = if !asked.is_empty() {
+                            asked
                         } else if use_screen {
                             "Ask about my screen".into()
                         } else {
@@ -934,6 +1067,9 @@ impl Store {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(80)).await;
             let restore = cx.update(hide_windows_for_capture);
+            // The original's capture starts a process, which gives the windows time to go.
+            cx.background_executor().timer(Duration::from_millis(100)).await;
+            win::flush_composition();
             let png: Result<Option<Vec<u8>>, String> = if full {
                 copilot_platform::screen::primary_display_png().map(Some).map_err(|_| "Could not capture the primary display. Check Screen Recording permission.".to_string())
             } else {
@@ -1245,7 +1381,7 @@ impl Store {
                     Ok((meeting, notes)) if !notes.is_empty() => match s.svc().history.edit(&meeting.id, &meeting.title, &notes) {
                         Ok(m) => {
                             cx.emit(StoreEvent::MeetingOpened { id: m.id, title: m.title, notes: m.notes, transcript: m.transcript });
-                            s.search_meetings(String::new(), cx);
+                            cx.emit(StoreEvent::HistoryChanged);
                         }
                         Err(e) => s.notify_user(e, true, cx),
                     },
@@ -1285,11 +1421,15 @@ impl Store {
 
     fn ask_history(&mut self, id: Option<String>, question: String, query: String, cx: &mut Context<Self>) {
         if let Err(e) = self.assert_agent_ready() {
+            cx.emit(StoreEvent::HistoryAnswerFailed);
             return self.notify_user(e, true, cx);
         }
         let prompt = match copilot_core::text::bounded_text(Some(&question), 4000, "Question", false) {
             Ok(p) => p,
-            Err(e) => return self.notify_user(e, true, cx),
+            Err(e) => {
+                cx.emit(StoreEvent::HistoryAnswerFailed);
+                return self.notify_user(e, true, cx);
+            }
         };
         let history = &self.svc().history;
         let selected: Vec<copilot_core::history::Meeting> = match &id {
@@ -1297,6 +1437,7 @@ impl Store {
             None => history.list(&query).unwrap_or_default().into_iter().take(8).filter_map(|m| history.get(&m.id).ok()).collect(),
         };
         if selected.is_empty() {
+            cx.emit(StoreEvent::HistoryAnswerFailed);
             return self.notify_user("No matching meetings.", true, cx);
         }
         let single = selected.len() == 1;
@@ -1333,8 +1474,11 @@ impl Store {
             let _ = this.update(cx, |s, cx| {
                 s.state.busy = false;
                 match result {
-                    Ok(answer) => cx.emit(StoreEvent::HistoryAnswer(answer)),
-                    Err(e) => s.notify_user(e, true, cx),
+                    Ok(answer) => cx.emit(StoreEvent::HistoryAnswer(if answer.is_empty() { "The provider returned no answer.".into() } else { answer })),
+                    Err(e) => {
+                        s.notify_user(e, true, cx);
+                        cx.emit(StoreEvent::HistoryAnswerFailed);
+                    }
                 }
                 cx.notify();
             });
@@ -1356,6 +1500,7 @@ impl Store {
                         s.notify_user(e, true, cx);
                     }
                     s.refresh_from_services();
+                    cx.emit(StoreEvent::ContextImported);
                     cx.notify();
                 });
             }
@@ -1380,6 +1525,18 @@ fn slice_from(text: &str, start: usize) -> String {
     text[i..].to_string()
 }
 
+/// `.slice(-n)` in UTF-16 code units.
+fn utf16_suffix(text: &str, units: usize) -> &str {
+    let mut count = 0;
+    for (i, c) in text.char_indices().rev() {
+        count += c.len_utf16();
+        if count > units {
+            return &text[i + c.len_utf8()..];
+        }
+    }
+    text
+}
+
 /// `.slice(0, n)` in UTF-16 code units.
 fn utf16_prefix(text: &str, units: usize) -> &str {
     let mut count = 0;
@@ -1397,24 +1554,35 @@ fn dirs_documents() -> std::path::PathBuf {
 }
 
 /// Hides the overlay and workspace for a capture; returns what was visible.
-pub fn hide_windows_for_capture(cx: &mut App) -> (Option<isize>, Option<isize>) {
+/// The windows hidden for a capture (`withWindowsHidden`).
+pub struct HiddenWindows {
+    overlay: Option<isize>,
+    workspace: Option<isize>,
+    workspace_focused: bool,
+}
+
+pub fn hide_windows_for_capture(cx: &mut App) -> HiddenWindows {
     let windows = cx.global::<AppWindows>();
     let overlay = windows.overlay.as_ref().map(|o| o.2).filter(|h| win::visible(*h));
     let workspace = windows.workspace.as_ref().map(|w| w.2).filter(|h| win::visible(*h));
+    let workspace_focused = workspace.is_some_and(|h| h == win::foreground());
     for h in [overlay, workspace].into_iter().flatten() {
-        win::hide(h);
+        win::hide_now(h);
     }
-    (overlay, workspace)
+    HiddenWindows { overlay, workspace, workspace_focused }
 }
 
-pub fn restore_windows_after_capture(previous: (Option<isize>, Option<isize>), cx: &mut App) {
-    let stealth = cx.global::<AppWindows>().store.read(cx).state.stealth;
-    if let Some(h) = previous.1 {
+pub fn restore_windows_after_capture(hidden: HiddenWindows, cx: &mut App) {
+    let windows = cx.global::<AppWindows>();
+    let stealth = windows.store.read(cx).state.stealth;
+    // The overlay may have been dismissed, or the workspace closed, during the capture.
+    let overlay_wanted = windows.store.read(cx).state.overlay_visible;
+    if let Some(h) = hidden.workspace.filter(|h| windows.workspace.as_ref().is_some_and(|w| w.2 == *h)) {
         if !stealth {
-            win::show_no_activate(h, false);
+            win::show_again(h, hidden.workspace_focused);
         }
     }
-    if let Some(h) = previous.0 {
+    if let Some(h) = hidden.overlay.filter(|_| overlay_wanted) {
         win::show_no_activate(h, true);
     }
 }
@@ -1423,7 +1591,19 @@ pub type SharedEnv = Arc<Env>;
 
 #[cfg(test)]
 mod tests {
-    use super::{ask_target, AskTarget};
+    use super::{ask_target, slice_from, utf16_prefix, utf16_suffix, AskTarget};
+
+    #[test]
+    fn text_cuts_count_utf16_units_on_char_boundaries() {
+        assert_eq!(utf16_suffix("abcdef", 3), "def");
+        assert_eq!(utf16_suffix("ab", 3), "ab");
+        assert_eq!(utf16_suffix("a😀b", 2), "b");
+        assert_eq!(utf16_suffix("a😀b", 3), "😀b");
+        assert_eq!(utf16_prefix("a😀b", 2), "a");
+        // An offset inside a character moves to its start.
+        assert_eq!(slice_from("aéb", 2), "éb");
+        assert_eq!(slice_from("abc", 99), "");
+    }
 
     #[test]
     fn ctrl_enter_goes_to_the_window_in_front_only() {

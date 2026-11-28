@@ -26,12 +26,49 @@ mod imp {
         }
     }
 
+    /// Hides a window without the fade-out animation, so a capture right after it does not
+    /// contain the window.
+    pub fn hide_now(hwnd: isize) {
+        set_animations(hwnd, false);
+        hide(hwnd);
+    }
+
+    /// Shows a window hidden by [`hide_now`] again, in its previous state and Z order.
+    pub fn show_again(hwnd: isize, focus: bool) {
+        unsafe {
+            let _ = ShowWindow(h(hwnd), SW_SHOWNA);
+            if focus {
+                let _ = SetForegroundWindow(h(hwnd));
+            }
+        }
+        copilot_platform::window::realign(hwnd);
+        set_animations(hwnd, true);
+    }
+
+    /// Waits until the compositor has shown the current window state.
+    pub fn flush_composition() {
+        unsafe {
+            let _ = windows::Win32::Graphics::Dwm::DwmFlush();
+        }
+    }
+
+    pub fn set_animations(hwnd: isize, on: bool) {
+        use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED};
+        let disabled = windows::core::BOOL::from(!on);
+        unsafe {
+            let _ = DwmSetWindowAttribute(h(hwnd), DWMWA_TRANSITIONS_FORCEDISABLED, (&disabled as *const _) as *const core::ffi::c_void, std::mem::size_of_val(&disabled) as u32);
+        }
+    }
+
     pub fn show_no_activate(hwnd: isize, topmost: bool) {
         unsafe {
-            let _ = ShowWindow(h(hwnd), SW_SHOWNOACTIVATE);
+            // SW_SHOWNOACTIVATE would also restore a maximized or minimized window.
+            let _ = ShowWindow(h(hwnd), SW_SHOWNA);
             let after = if topmost { HWND_TOPMOST } else { HWND_TOP };
             let _ = SetWindowPos(h(hwnd), Some(after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
+        // The display affinity may have changed while the window was hidden.
+        copilot_platform::window::realign(hwnd);
     }
 
     pub fn show_and_focus(hwnd: isize) {
@@ -44,6 +81,7 @@ mod imp {
             let _ = SetForegroundWindow(h(hwnd));
             let _ = windows::Win32::UI::Input::KeyboardAndMouse::SetActiveWindow(h(hwnd));
         }
+        copilot_platform::window::realign(hwnd);
     }
 
     pub fn visible(hwnd: isize) -> bool {
@@ -101,6 +139,8 @@ mod imp {
             let policy = DWMNCRP_DISABLED;
             let _ = DwmSetWindowAttribute(h(hwnd), DWMWA_NCRENDERING_POLICY, (&policy as *const _) as *const core::ffi::c_void, std::mem::size_of_val(&policy) as u32);
         }
+        // The overlay appears and disappears at once.
+        set_animations(hwnd, false);
     }
 
     pub fn cursor_position() -> (i32, i32) {

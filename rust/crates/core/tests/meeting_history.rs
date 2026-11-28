@@ -359,6 +359,19 @@ fn the_default_mode_catalogue_matches_all_eleven_cluely_templates_and_each_selec
             Some(Vec::new()),
             "templates do not inherit unrelated library files"
         );
+        if mode.group.as_deref() == Some("Looking for work") {
+            assert!(
+                mode.instructions.contains("plausible, coherent example"),
+                "{}",
+                mode.id
+            );
+            assert!(
+                !mode.instructions.contains("provide explicit placeholders")
+                    && !mode.instructions.contains("clearly marked details"),
+                "{}",
+                mode.id
+            );
+        }
         if let Some((_, pattern)) = expectations.iter().find(|(id, _)| *id == mode.id) {
             assert!(
                 Regex::new(pattern).unwrap().is_match(&mode.instructions),

@@ -209,6 +209,7 @@ async fn service_over_the_openai_adapter() {
         provider: "openai".into(),
         api_key: "key".into(),
         model: "gpt-4.1-mini".into(),
+        service_tier: None,
         base_url: url,
     });
     assert_eq!(service.answer(&request(), &mut |_| {}, CancellationToken::new()).await.unwrap(), "Hi");

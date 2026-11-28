@@ -45,6 +45,7 @@ STT_PROVIDER_API_KEY=mock-key
 | Route | Behaviour |
 | --- | --- |
 | `POST /v1/chat/completions` | Chat Completions. With `stream: true` it sends SSE: a role chunk, one `delta.content` per word, a chunk with `finish_reason`, then `data: [DONE]`. Without it, a plain `chat.completion` object. `stream_options.include_usage` adds a usage chunk. |
+| `POST /v1/responses` | Responses (the Ultrafast tier), always streamed: `response.output_text.delta` per word, then `response.completed` (or `response.refusal.delta` / `response.incomplete` with the control headers). Same replies as chat. |
 | `POST /v1/audio/transcriptions` and `POST /openai/v1/audio/transcriptions` | Multipart: `file` (WAV), `model`, optional `language`, `response_format` (`json`, `text` or `verbose_json`) and `prompt`. Returns the next sentence of a fixed 30-sentence product meeting, cycling. Silent audio (peak below 120 on 16-bit samples) returns `{"text":""}` and does not advance the script. A file that is not RIFF/WAVE gets a 400. |
 | `GET /health` | `{"status":"ok",...}`, without auth |
 | `GET /__requests` | The last 50 requests as a JSON array, oldest first: path, status, auth state, model, image count, a summary of the messages or form fields, the reply kind, and a timestamp. Image data and keys are never stored. |

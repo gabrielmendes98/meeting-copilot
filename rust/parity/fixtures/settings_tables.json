@@ -31,6 +31,10 @@
           "system"
         ],
         [
+          "AUTO_ANSWER",
+          "off"
+        ],
+        [
           "OVERLAY_DISPLAY",
           "primary"
         ],
@@ -103,6 +107,10 @@
           "CommandOrControl+Enter"
         ],
         [
+          "IMPROVE_SOLUTION_HOTKEY",
+          "Alt+Shift+I"
+        ],
+        [
           "CLEAR_CHAT_HOTKEY",
           "CommandOrControl+R"
         ],
@@ -139,6 +147,7 @@
         "OVERLAY_OPACITY_UP_HOTKEY",
         "OVERLAY_RESET_HOTKEY",
         "SCREEN_ASSIST_HOTKEY",
+        "IMPROVE_SOLUTION_HOTKEY",
         "CLEAR_CHAT_HOTKEY",
         "SETTINGS_HOTKEY"
       ]
@@ -249,6 +258,7 @@
         "OVERLAY_OPACITY_UP_HOTKEY",
         "OVERLAY_RESET_HOTKEY",
         "SCREEN_ASSIST_HOTKEY",
+        "IMPROVE_SOLUTION_HOTKEY",
         "CLEAR_CHAT_HOTKEY",
         "SETTINGS_HOTKEY"
       ]

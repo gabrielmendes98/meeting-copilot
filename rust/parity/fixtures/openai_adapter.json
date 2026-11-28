@@ -2266,6 +2266,1324 @@
           }
         }
       ]
+    },
+    {
+      "name": "fast: service tier and low effort",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-fast"
+        },
+        "request": {
+          "instructions": "Answer",
+          "text": "Question",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "cG5n"
+            },
+            {
+              "mimeType": "image/jpeg",
+              "data": "anBn"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Fast answer\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Fast answer"
+      },
+      "onText": [
+        "Fast answer"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/chat/completions",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "priority",
+            "reasoning_effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Answer"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Question"
+                  },
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/png;base64,cG5n"
+                    }
+                  },
+                  {
+                    "type": "image_url",
+                    "image_url": {
+                      "url": "data:image/jpeg;base64,anBn"
+                    }
+                  }
+                ]
+              }
+            ],
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: text and images",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer",
+          "text": "Question",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "cG5n"
+            },
+            {
+              "mimeType": "image/jpeg",
+              "data": "anBn"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Ultrafast\"}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\" answer\"}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"service_tier\":\"ultrafast\"}}\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Ultrafast answer"
+      },
+      "onText": [
+        "Ultrafast",
+        "Ultrafast answer"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Question"
+                  },
+                  {
+                    "type": "input_image",
+                    "image_url": "data:image/png;base64,cG5n",
+                    "detail": "auto"
+                  },
+                  {
+                    "type": "input_image",
+                    "image_url": "data:image/jpeg;base64,anBn",
+                    "detail": "auto"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: text only",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\" Hello \"}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"service_tier\":\"ultrafast\"}}\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Hello"
+      },
+      "onText": [
+        " Hello "
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: instructions only sends empty content",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Only system"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"ok\"}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"service_tier\":\"ultrafast\"}}\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "ok"
+      },
+      "onText": [
+        "ok"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Only system",
+            "input": [
+              {
+                "role": "user",
+                "content": []
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: other events are ignored",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{}}\n\nevent: response.in_progress\ndata: {\"type\":\"response.in_progress\"}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"A\"}\n\nevent: response.output_text.done\ndata: {\"type\":\"response.output_text.done\",\"text\":\"A\"}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"service_tier\":\"ultrafast\"}}\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "A"
+      },
+      "onText": [
+        "A"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: nothing after completed is read",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"A\"}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"service_tier\":\"ultrafast\"}}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"B\"}\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "A"
+      },
+      "onText": [
+        "A"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: refusal delta",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Partial\"}\n\nevent: response.refusal.delta\ndata: {\"type\":\"response.refusal.delta\",\"delta\":\"No\"}\n\n"
+          }
+        ]
+      },
+      "error": "The agent declined this request.",
+      "onText": [
+        "Partial"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: refusal done",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.refusal.done\ndata: {\"type\":\"response.refusal.done\",\"refusal\":\"No\"}\n\n"
+          }
+        ]
+      },
+      "error": "The agent declined this request.",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: incomplete by content filter",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Partial\"}\n\nevent: response.incomplete\ndata: {\"type\":\"response.incomplete\",\"response\":{\"incomplete_details\":{\"reason\":\"content_filter\"}}}\n\n"
+          }
+        ]
+      },
+      "error": "The agent response was blocked by the provider's content filter.",
+      "onText": [
+        "Partial"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: incomplete by token limit",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Partial\"}\n\nevent: response.incomplete\ndata: {\"type\":\"response.incomplete\",\"response\":{\"incomplete_details\":{\"reason\":\"max_output_tokens\"}}}\n\n"
+          }
+        ]
+      },
+      "error": "The Ultrafast response ended before completion.",
+      "onText": [
+        "Partial"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: incomplete without details",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.incomplete\ndata: {\"type\":\"response.incomplete\",\"response\":{}}\n\n"
+          }
+        ]
+      },
+      "error": "The Ultrafast response ended before completion.",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: failed with a message",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.failed\ndata: {\"type\":\"response.failed\",\"response\":{\"error\":{\"message\":\"Tier not available.\"}}}\n\n"
+          }
+        ]
+      },
+      "error": "Tier not available.",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: failed without a message",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.failed\ndata: {\"type\":\"response.failed\",\"response\":{\"error\":null}}\n\n"
+          }
+        ]
+      },
+      "error": "The Ultrafast response failed.",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: error event",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: error\ndata: {\"type\":\"error\",\"message\":\"Too many requests\",\"code\":\"rate_limit\"}\n\n"
+          }
+        ]
+      },
+      "error": "Too many requests",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: completed with no text",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"service_tier\":\"ultrafast\"}}\n\n"
+          }
+        ]
+      },
+      "error": "The agent returned an empty response. Check that the model supports this request.",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: completed with whitespace",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"  \\n\"}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"service_tier\":\"ultrafast\"}}\n\n"
+          }
+        ]
+      },
+      "error": "The agent returned an empty response. Check that the model supports this request.",
+      "onText": [
+        "  \n"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: stream ends before completion",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Partial\"}\n\n"
+          }
+        ]
+      },
+      "error": "The Ultrafast response stream ended before completion.",
+      "onText": [
+        "Partial"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: [DONE] before completion",
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Partial\"}\n\ndata: [DONE]\n\n"
+          }
+        ]
+      },
+      "error": "The Ultrafast response stream ended before completion.",
+      "onText": [
+        "Partial"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: HTTP 403 no access",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 403,
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": "{\"error\":{\"message\":\"Project does not have access to this tier.\"}}"
+          }
+        ]
+      },
+      "error": "403 Project does not have access to this tier.",
+      "errorName": "PermissionDeniedError",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: HTTP 500 then success",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 500,
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": "{\"error\":{\"message\":\"Server error\"}}"
+          },
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Recovered\"}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"service_tier\":\"ultrafast\"}}\n\n"
+          }
+        ]
+      },
+      "output": {
+        "result": "Recovered"
+      },
+      "onText": [
+        "Recovered"
+      ],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        },
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "1"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ultrafast: error object inside the stream (HTTP-style)",
+      "engineDependent": true,
+      "input": {
+        "env": {
+          "AGENT_API_KEY": "test-key",
+          "AGENT_MODEL": "gpt-6.2-sol-ultrafast"
+        },
+        "request": {
+          "instructions": "Answer briefly.",
+          "text": "Transcript text"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": "data: {\"error\":{\"message\":\"Stream broke\"}}\n\n"
+          }
+        ]
+      },
+      "error": "Stream broke",
+      "errorName": "APIError",
+      "onText": [],
+      "httpCalls": [
+        {
+          "url": "https://api.openai.com/v1/responses",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer test-key",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "x-stainless-retry-count": "0"
+          },
+          "body": {
+            "model": "gpt-6.2-sol",
+            "service_tier": "ultrafast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "instructions": "Answer briefly.",
+            "input": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Transcript text"
+                  }
+                ]
+              }
+            ],
+            "store": false,
+            "stream": true
+          }
+        }
+      ]
     }
   ]
 }

@@ -15,6 +15,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
 use crate::audio::{Chunker, Mixer, TARGET_RATE, wav_bytes, wav_has_audio};
+use crate::auto_answer::{ACTIVITY_INTERVAL, audible};
 use crate::js;
 
 pub const NOT_LISTENING_MESSAGE: &str = "Not listening.";
@@ -43,6 +44,8 @@ pub trait Transcribe: Send + Sync {
 pub enum LiveEvent {
     /// The whole transcript so far (`onTranscript`).
     Transcript(String),
+    /// Someone is speaking (`onActivity`), at most every 150 ms.
+    Activity,
     /// The session stopped on its own (`onUnexpectedExit`): a chunk failed to transcribe
     /// or the capture ended.
     Error(String),
@@ -59,6 +62,8 @@ pub struct LiveOptions {
     /// delivers nothing while nothing plays, so without it the end of a System-only
     /// utterance would wait for the next sound (the original rotated on a timer).
     pub idle_cut: Duration,
+    /// Report [`LiveEvent::Activity`] while the system audio is audible (`AUTO_ANSWER=on`).
+    pub monitor_activity: bool,
     /// Test hook: the audio thread ignores flush requests.
     #[cfg(test)]
     pub(crate) stall_flush: bool,
@@ -70,6 +75,7 @@ impl Default for LiveOptions {
             flush_timeout: Duration::from_secs(5),
             poll_interval: Duration::from_millis(20),
             idle_cut: Duration::from_secs(1),
+            monitor_activity: false,
             #[cfg(test)]
             stall_flush: false,
         }
@@ -230,6 +236,8 @@ impl LiveSession {
             mixer: Mixer::new(source),
             chunker: Chunker::new(),
             index: 0,
+            source,
+            last_activity: None,
             options: options.clone(),
         };
         let audio = std::thread::Builder::new()
@@ -324,6 +332,8 @@ struct AudioPump {
     mixer: Mixer,
     chunker: Chunker,
     index: usize,
+    source: AudioSource,
+    last_activity: Option<Instant>,
     options: LiveOptions,
 }
 
@@ -368,11 +378,24 @@ impl AudioPump {
     }
 
     fn add(&mut self, frame: &AudioFrame) {
+        self.report_activity(frame);
         self.mixer.push(frame);
         let ready = self.mixer.take_ready();
         for chunk in self.chunker.push(&ready) {
             self.enqueue(chunk, None);
         }
+    }
+
+    fn report_activity(&mut self, frame: &AudioFrame) {
+        if !self.options.monitor_activity
+            || self.source != AudioSource::System
+            || self.last_activity.is_some_and(|at| at.elapsed() < ACTIVITY_INTERVAL)
+            || !audible(&frame.samples)
+        {
+            return;
+        }
+        self.last_activity = Some(Instant::now());
+        let _ = self.shared.events.send(LiveEvent::Activity);
     }
 
     /// Cuts with everything received so far, including frames still queued. A flush

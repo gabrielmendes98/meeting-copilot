@@ -42,7 +42,9 @@ pub struct AgentTarget {
     pub provider: String,
     pub api_key: String,
     pub model: String,
-    /// Chat Completions base URL; empty for `https://api.openai.com/v1`.
+    /// Processing tier of the model, from core's `AgentConfig`.
+    pub service_tier: Option<copilot_core::config::ServiceTier>,
+    /// API base URL; empty for `https://api.openai.com/v1`.
     pub base_url: String,
 }
 
@@ -53,7 +55,7 @@ pub fn create_agent_provider(target: &AgentTarget) -> Result<Arc<dyn AgentProvid
         return Err("AGENT_API_KEY is not set. See .env.example.".into());
     }
     match target.provider.as_str() {
-        "openai" => Ok(Arc::new(OpenAiProvider::new(&target.api_key, &target.model, &target.base_url))),
+        "openai" => Ok(Arc::new(OpenAiProvider::new(&target.api_key, &target.model, &target.base_url).with_service_tier(target.service_tier))),
         other => Err(format!("The {other} agent provider is not available in this version. Choose openai.")),
     }
 }

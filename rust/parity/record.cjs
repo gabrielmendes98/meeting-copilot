@@ -203,6 +203,7 @@ function recordValidateSettings() {
     AUDIO_SOURCE: ['system', 'microphone', 'both', 'System', 'mic'],
     OVERLAY_DISPLAY: ['primary', 'cursor', '0', '2', '12345678901234567890', '-1', '1.5', 'Primary', '٣', '1 2', ' 3 ', '0x1', 'cursor1'],
     AUTO_LAUNCH: ['on', 'off', 'ON', 'true'],
+    AUTO_ANSWER: ['on', 'off', 'ON', 'true', ' on '],
     OVERLAY_OPACITY: ['30', '100', '29', '101', '50.5', 'NaN', 'Infinity', '-Infinity', '0x32', '5e1', '50.0', '030', '+50', '1e2', '-0',
       ' 70 ', '0b110010', '0o62', '50abc', '1_0', '30.000000000000001', '99.99999999999999999', '.5e2', '50.', '3e1', '0', '-50'],
   };
@@ -215,6 +216,8 @@ function recordValidateSettings() {
   add('precedence: bad STT before bad language', { ...base, STT_PROVIDER: 'bad', OUTPUT_LANGUAGE: 'bad' });
   add('precedence: bad audio source before bad display', { ...base, AUDIO_SOURCE: 'bad', OVERLAY_DISPLAY: 'bad' });
   add('precedence: bad display before bad auto launch', { ...base, OVERLAY_DISPLAY: 'bad', AUTO_LAUNCH: 'bad' });
+  add('precedence: bad auto launch before bad auto answer', { ...base, AUTO_LAUNCH: 'bad', AUTO_ANSWER: 'bad' });
+  add('precedence: bad auto answer before bad opacity', { ...base, AUTO_ANSWER: 'bad', OVERLAY_OPACITY: '5' });
   add('precedence: bad auto launch before bad opacity', { ...base, AUTO_LAUNCH: 'bad', OVERLAY_OPACITY: '5' });
   add('precedence: bad opacity before shortcut conflict', { ...base, OVERLAY_OPACITY: '5', HOTKEY: settingDefaults.SETTINGS_HOTKEY });
   add('precedence: shortcut conflict before invalid secret', { ...base, HOTKEY: settingDefaults.SETTINGS_HOTKEY, AGENT_API_KEY: 5 });
@@ -369,6 +372,10 @@ async function recordAgentConfig() {
     ['Cursor mixed case', { AGENT_PROVIDER: 'Cursor' }],
     ['cursor custom model trimmed', { AGENT_PROVIDER: 'cursor', AGENT_MODEL: ' gpt-5 ', AGENT_API_KEY: 'k' }],
     ['openai custom model', { AGENT_MODEL: 'gpt-6.2-sol', AGENT_API_KEY: 'k' }],
+    ['Sol Fast tier', { AGENT_MODEL: 'gpt-6.2-sol-fast', AGENT_API_KEY: 'k' }],
+    ['Sol Ultrafast tier', { AGENT_MODEL: ' gpt-6.2-sol-ultrafast ', AGENT_API_KEY: 'k' }],
+    ['tier names are case-sensitive', { AGENT_MODEL: 'GPT-6.2-Sol-Fast' }],
+    ['cursor keeps the tier name as its model', { AGENT_PROVIDER: 'cursor', AGENT_MODEL: 'gpt-6.2-sol-fast' }],
     ['whitespace model falls back', { AGENT_MODEL: '   ' }],
     ['blank provider falls back to openai', { AGENT_PROVIDER: '' }],
     ['whitespace provider falls back to openai', { AGENT_PROVIDER: '   ' }],
@@ -804,6 +811,36 @@ async function recordOpenAiAdapter() {
   for (const model of ['gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-6.2-astra', 'gpt-5.4-mini', 'gpt-4.1-mini', 'custom-model', 'GPT-5.4-MINI']) {
     scenarios.push([`reasoning_effort for ${model}`, { AGENT_MODEL: model }, { instructions: 'Meeting mode', text: 'Transcript', images: [{ mimeType: 'image/png', data: 'cG5n' }] }, [stream(delta({ content: 'Answer' }), delta({}, 'stop'))]]);
   }
+  // The Sol speed tiers: Fast is Chat Completions with service_tier, Ultrafast is streaming Responses.
+  const FAST = { AGENT_MODEL: 'gpt-6.2-sol-fast' };
+  const ULTRA = { AGENT_MODEL: 'gpt-6.2-sol-ultrafast' };
+  const IMAGE_REQ = { instructions: 'Answer', text: 'Question', images: [{ mimeType: 'image/png', data: 'cG5n' }, { mimeType: 'image/jpeg', data: 'anBn' }] };
+  const responses = (...events) => ({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('') });
+  const textDelta = (text) => ({ type: 'response.output_text.delta', delta: text });
+  const completed = { type: 'response.completed', response: { service_tier: 'ultrafast' } };
+  scenarios.push(
+    ['fast: service tier and low effort', FAST, IMAGE_REQ, [stream(delta({ content: 'Fast answer' }), delta({}, 'stop'))]],
+    ['ultrafast: text and images', ULTRA, IMAGE_REQ, [responses(textDelta('Ultrafast'), textDelta(' answer'), completed)]],
+    ['ultrafast: text only', ULTRA, REQ, [responses(textDelta(' Hello '), completed)]],
+    ['ultrafast: instructions only sends empty content', ULTRA, { instructions: 'Only system' }, [responses(textDelta('ok'), completed)]],
+    ['ultrafast: other events are ignored', ULTRA, REQ, [responses({ type: 'response.created', response: {} }, { type: 'response.in_progress' }, textDelta('A'), { type: 'response.output_text.done', text: 'A' }, completed)]],
+    ['ultrafast: nothing after completed is read', ULTRA, REQ, [responses(textDelta('A'), completed, textDelta('B'))]],
+    ['ultrafast: refusal delta', ULTRA, REQ, [responses(textDelta('Partial'), { type: 'response.refusal.delta', delta: 'No' })]],
+    ['ultrafast: refusal done', ULTRA, REQ, [responses({ type: 'response.refusal.done', refusal: 'No' })]],
+    ['ultrafast: incomplete by content filter', ULTRA, REQ, [responses(textDelta('Partial'), { type: 'response.incomplete', response: { incomplete_details: { reason: 'content_filter' } } })]],
+    ['ultrafast: incomplete by token limit', ULTRA, REQ, [responses(textDelta('Partial'), { type: 'response.incomplete', response: { incomplete_details: { reason: 'max_output_tokens' } } })]],
+    ['ultrafast: incomplete without details', ULTRA, REQ, [responses({ type: 'response.incomplete', response: {} })]],
+    ['ultrafast: failed with a message', ULTRA, REQ, [responses({ type: 'response.failed', response: { error: { message: 'Tier not available.' } } })]],
+    ['ultrafast: failed without a message', ULTRA, REQ, [responses({ type: 'response.failed', response: { error: null } })]],
+    ['ultrafast: error event', ULTRA, REQ, [responses({ type: 'error', message: 'Too many requests', code: 'rate_limit' })]],
+    ['ultrafast: completed with no text', ULTRA, REQ, [responses(completed)]],
+    ['ultrafast: completed with whitespace', ULTRA, REQ, [responses(textDelta('  \n'), completed)]],
+    ['ultrafast: stream ends before completion', ULTRA, REQ, [responses(textDelta('Partial'))]],
+    ['ultrafast: [DONE] before completion', ULTRA, REQ, [{ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify(textDelta('Partial'))}\n\ndata: [DONE]\n\n` }]],
+    ['ultrafast: HTTP 403 no access', ULTRA, REQ, [json(403, { error: { message: 'Project does not have access to this tier.' } })]],
+    ['ultrafast: HTTP 500 then success', ULTRA, REQ, [json(500, { error: { message: 'Server error' } }), responses(textDelta('Recovered'), completed)]],
+    ['ultrafast: error object inside the stream (HTTP-style)', ULTRA, REQ, [{ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify({ error: { message: 'Stream broke' } })}\n\n` }]],
+  );
   const KEEP_HEADERS = ['authorization', 'content-type', 'accept', 'x-stainless-retry-count', 'x-stainless-timeout'];
   const originalFetch = globalThis.fetch;
   const cases = [];
@@ -1092,8 +1129,33 @@ function recordHistory() {
   });
 }
 
+// ---------------------------------------------------------------- auto_answer.json
+function recordAutoAnswer() {
+  const { isAcknowledgment, isInterviewPrompt } = require(dist('auto-answer.js'));
+  const texts = [
+    '', '   ', 'Mm-hmm', 'mmhmm', 'Mhm', 'uh huh', 'Uh-huh.', 'Uhhuh?', 'hmm', 'Hm', 'Oh', 'Ooh?', 'ohh', 'Ah', 'aham', 'Right?', 'All right.', 'alright', 'Great', 'great.',
+    'Good', 'Okay', 'OK!', 'ok', 'Yeah, yeah.', 'yep', 'Yes', 'Sure', 'Exactly', 'Got it.', 'I see', 'Makes sense', 'Go on', 'Please continue', 'Certo?', 'Entendi, certo?', 'Sim',
+    'Ótimo', 'ótimo!', 'ÓTIMO', 'Legal', 'beleza', 'Mm-hmm; Right?; Great; Ooh?', 'Mm-hmm. Great. Right?', 'Great, thanks', 'Great, how would you scale that?', 'Rightly', 'Oklahoma',
+    'Simple', 'legalize', 'm', 'mmm', 'Yesterday', 'goodness', 'Right… okay — sure', 'Right\u00a0okay', 'right\u2028ok', 'certoé', 'oké', 'ok_', 'ok1', 'Uh huh?', 'surely',
+    'Walk me through a production incident.', 'Walk us through it', 'Como você testaria isso?', 'como você testaria isso', 'Why this database', 'Why?', 'why', 'Right join or left join?',
+    'Thanks for joining.', 'How would you handle it if', 'How would you handle it if?', 'Tell me about the…', 'Tell me about the...', 'Tell me about yourself', 'tell us why', 'What', 'What is',
+    'So. What is next', 'Nice! Describe your last project', 'Explain CAP', 'Design a URL shortener. How would you scale redirects?', 'Implement a queue', 'Can you', 'Can you hear me', 'could you elaborate',
+    'Would you use Kafka?', 'Which one and', 'Which one and?', 'Do you like it?', 'Do you like it', 'Quais os riscos', 'Por que isso', 'por que', 'Conte sobre você', 'Descreva o sistema', 'Explique porque',
+    'Is it fast？', 'Is it fast？  ', '「なぜ？」', 'Somehow it works', 'showcase this', 'I know how it works', 'OK. how it works', 'Really?how', 'Because', 'the', 'with?', 'when', 'se', 'que.', 'nose',
+    'What happens if that cache goes down?', 'We shipped it..', 'What about it..', 'Hmm, what do you think', 'Mm-hmm. Great. Right?\nWhat about caching?', 'Describe', 'describe\tit', 'explainthis', 'HOW DO YOU TEST',
+    'What İs this', 'ſure', 'K', 'ok\u0130', 'Great\ufeffGreat', 'Great\u0085Great', 'what\u0085x', 'what\u00a0x', '. what x', '.what x', '! ? why x',
+  ];
+  const cases = [];
+  for (const text of [...new Set(texts)]) {
+    cases.push(caseOf(`isAcknowledgment(${JSON.stringify(text)})`, { text }, () => isAcknowledgment(text), { fn: 'isAcknowledgment' }));
+    cases.push(caseOf(`isInterviewPrompt(${JSON.stringify(text)})`, { text }, () => isInterviewPrompt(text), { fn: 'isInterviewPrompt' }));
+  }
+  writeFixture('auto_answer.json', cases);
+}
+
 // ---------------------------------------------------------------- main
 (async () => {
+  recordAutoAnswer();
   recordNormalizeShortcut();
   recordValidateSettings();
   recordSettingsTables();

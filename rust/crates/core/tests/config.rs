@@ -25,6 +25,7 @@ fn default_selects_openai_and_requires_the_shared_agent_key() {
             provider: AgentProviderKind::OpenAi,
             api_key: String::new(),
             model: "gpt-4.1-mini".into(),
+            service_tier: None,
             base_url: DEFAULT_OPENAI_BASE_URL.into(),
         }
     );

@@ -231,6 +231,114 @@
       "output": []
     },
     {
+      "name": "readAgentConfig: Sol Fast tier",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_MODEL": "gpt-6.2-sol-fast",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "k",
+        "model": "gpt-6.2-sol",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "name": "missingAgentKeys: Sol Fast tier",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_MODEL": "gpt-6.2-sol-fast",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "readAgentConfig: Sol Ultrafast tier",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_MODEL": " gpt-6.2-sol-ultrafast ",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "k",
+        "model": "gpt-6.2-sol",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "name": "missingAgentKeys: Sol Ultrafast tier",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_MODEL": " gpt-6.2-sol-ultrafast ",
+          "AGENT_API_KEY": "k"
+        }
+      },
+      "output": []
+    },
+    {
+      "name": "readAgentConfig: tier names are case-sensitive",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_MODEL": "GPT-6.2-Sol-Fast"
+        }
+      },
+      "output": {
+        "provider": "openai",
+        "apiKey": "",
+        "model": "GPT-6.2-Sol-Fast"
+      }
+    },
+    {
+      "name": "missingAgentKeys: tier names are case-sensitive",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_MODEL": "GPT-6.2-Sol-Fast"
+        }
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
+      "name": "readAgentConfig: cursor keeps the tier name as its model",
+      "fn": "readAgentConfig",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "cursor",
+          "AGENT_MODEL": "gpt-6.2-sol-fast"
+        }
+      },
+      "output": {
+        "provider": "cursor",
+        "apiKey": "",
+        "model": "gpt-6.2-sol-fast"
+      }
+    },
+    {
+      "name": "missingAgentKeys: cursor keeps the tier name as its model",
+      "fn": "missingAgentKeys",
+      "input": {
+        "env": {
+          "AGENT_PROVIDER": "cursor",
+          "AGENT_MODEL": "gpt-6.2-sol-fast"
+        }
+      },
+      "output": [
+        "AGENT_API_KEY"
+      ]
+    },
+    {
       "name": "readAgentConfig: whitespace model falls back",
       "fn": "readAgentConfig",
       "input": {

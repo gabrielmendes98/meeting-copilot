@@ -8,11 +8,13 @@ use crate::model::{AppState, Page};
 use crate::theme as t;
 use crate::ui::fields::{self, Opt, SelectBox};
 use crate::ui::kit::{self, noop};
+use crate::ui::markdown;
 use crate::ui::pages;
 
 pub const SHORTCUT_FIELDS: &[(&str, &str)] = &[
     ("HOTKEY", "Start or end session"),
     ("SCREEN_ASSIST_HOTKEY", "Ask about your screen or audio"),
+    ("IMPROVE_SOLUTION_HOTKEY", "Improve solution (also in stealth)"),
     ("CLEAR_CHAT_HOTKEY", "Start a new chat"),
     ("SETTINGS_HOTKEY", "Open settings"),
     ("SCREENSHOT_HOTKEY", "Region screenshot"),
@@ -42,6 +44,8 @@ pub fn agent_models(provider: &str) -> Vec<(&'static str, &'static str, Option<&
         ],
         _ => vec![
             ("gpt-6.2-sol", "GPT-6.2 Sol · Recommended", Some("A strong starting point for meeting help, follow-ups, and technical questions. Uses low reasoning effort for live assistance.")),
+            ("gpt-6.2-sol-fast", "GPT-6.2 Sol · Fast", Some("Uses the Fast processing tier with low reasoning effort and higher API pricing.")),
+            ("gpt-6.2-sol-ultrafast", "GPT-6.2 Sol · Ultrafast", Some("Uses the Ultrafast processing tier with low reasoning effort. Requires API project access and costs more.")),
             ("gpt-6.1-terra", "GPT-6.1 Terra · Screenshots & visual reasoning", Some("Designed for understanding screenshots, diagrams, and visual context. Uses low reasoning effort for live assistance.")),
             ("gpt-6-luna", "GPT-6 Luna · Lower cost", Some("Efficient for focused questions, short summaries, and routine meeting help. Uses low reasoning effort.")),
             ("gpt-6.2-astra", "GPT-6.2 Astra · Complex questions", Some("The most capable option for demanding reasoning and system design. Uses medium reasoning effort; expect higher cost and potentially longer waits.")),
@@ -77,6 +81,7 @@ pub struct SettingsForm {
     pub agent_key: Entity<InputState>,
     pub stt_provider: SelectBox,
     pub audio_source: SelectBox,
+    pub auto_answer: SelectBox,
     pub meeting_language: SelectBox,
     pub output_language: SelectBox,
     pub stt_key: Entity<InputState>,
@@ -84,6 +89,8 @@ pub struct SettingsForm {
     pub opacity: Entity<InputState>,
     pub display: SelectBox,
     pub auto_launch: SelectBox,
+    /// The provider whose models the Model list shows.
+    pub model_provider: String,
     pub saving: bool,
 }
 
@@ -96,6 +103,9 @@ pub struct WorkspaceView {
     pub settings: SettingsForm,
     pub page_state: pages::PageState,
     pub main_scroll: ScrollHandle,
+    model_selections: std::collections::HashMap<String, String>,
+    last_transcript: String,
+    _settings_subscriptions: Vec<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -115,7 +125,22 @@ impl WorkspaceView {
                     }
                 }
                 StoreEvent::NewChat => this.question.update(cx, |q, cx| q.set_value("", window, cx)),
-                StoreEvent::OpenPage(_) => this.main_scroll.set_offset(point(px(0.), px(0.))),
+                StoreEvent::OpenPage(page) => {
+                    this.main_scroll.set_offset(point(px(0.), px(0.)));
+                    if *page == Page::Modes {
+                        pages::open_selected_mode(this, true, window, cx);
+                    }
+                }
+                StoreEvent::ContextImported => pages::apply_mode_import(this, cx),
+                StoreEvent::HistoryChanged => {
+                    let query = fields::input_value(&this.page_state.history_search, cx);
+                    Store::dispatch(&this.store, Action::SearchMeetings(query), cx);
+                }
+                StoreEvent::ModeSaved(true) => pages::open_selected_mode(this, false, window, cx),
+                StoreEvent::HistoryAnswerFailed => {
+                    this.page_state.history_answer = None;
+                    cx.notify();
+                }
                 StoreEvent::AskShortcut(AskTarget::Workspace) => {
                     // `showPage("meeting")`, then the form is submitted.
                     if this.store.read(cx).state.page != Page::Meeting {
@@ -160,6 +185,7 @@ impl WorkspaceView {
                 return;
             }
             this.page_state.search_generation += 1;
+            this.page_state.history_answer = None;
             let generation = this.page_state.search_generation;
             let query = input.read(cx).value().to_string();
             let store = this.store.clone();
@@ -172,21 +198,78 @@ impl WorkspaceView {
             })
             .detach();
         }));
-        let provider = settings.provider.clone();
-        subs.push(cx.subscribe_in(&provider, window, |this, select, _: &gpui_kit::component::select::SelectEvent<Vec<Opt>>, window, cx| {
-            let provider = fields::select_value(select, cx);
-            let model = this.store.read(cx).state.setting("AGENT_MODEL");
-            let known = agent_models(&provider).iter().any(|(id, _, _)| *id == model);
-            let choice = if known { model } else { agent_models(&provider)[0].0.to_string() };
-            fields::set_select(&this.settings.model, Some(model_options(&provider)), &choice, window, cx);
-            cx.notify();
+        // Enter submits the form the field belongs to.
+        subs.push(fields::on_enter(&page_state.history_search, window, cx, |this, _, cx| {
+            if let Some(id) = this.store.read(cx).state.meetings.first().map(|m| m.id.clone()) {
+                Store::dispatch(&this.store, Action::OpenMeeting(id), cx);
+            }
         }));
-        for select in [&settings.model, &settings.stt_provider] {
-            subs.push(cx.subscribe_in(select, window, |_, _, _: &gpui_kit::component::select::SelectEvent<Vec<Opt>>, _, cx| cx.notify()));
-        }
+        subs.push(fields::on_enter(&page_state.history_question, window, cx, |this, window, cx| pages::ask_history(this, None, String::new(), window, cx)));
+        subs.push(fields::on_enter(&page_state.meeting_title, window, cx, |this, _, cx| {
+            let Some(id) = this.page_state.selected_meeting.clone() else { return };
+            let title = fields::input_value(&this.page_state.meeting_title, cx);
+            let notes = fields::textarea_value(&this.page_state.meeting_notes, cx);
+            Store::dispatch(&this.store, Action::SaveMeeting { id, title, notes }, cx);
+        }));
+        subs.push(fields::on_enter(&page_state.mode_name, window, cx, |this, _, cx| pages::save_mode(this, cx)));
+        // `markModeEdited`.
+        subs.push(cx.subscribe_in(&page_state.mode_name, window, |this, _, event: &InputEvent, _, cx| {
+            if matches!(event, InputEvent::Change) {
+                this.page_state.mode_edited = true;
+                cx.notify();
+            }
+        }));
+        subs.push(cx.subscribe_in(&page_state.mode_instructions, window, |this, _, event: &InputEvent, _, cx| {
+            if matches!(event, InputEvent::Change) {
+                this.page_state.mode_edited = true;
+                cx.notify();
+            }
+        }));
+        let settings_subs = Self::subscribe_settings(&settings, window, cx);
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
-        Self { store, focus, view: cx.entity().downgrade(), question, mode_select, settings, page_state, main_scroll: ScrollHandle::new(), _subscriptions: subs }
+        Self { store, focus, view: cx.entity().downgrade(), question, mode_select, settings, page_state, main_scroll: ScrollHandle::new(), model_selections: Default::default(), last_transcript: String::new(), _settings_subscriptions: settings_subs, _subscriptions: subs }
+    }
+
+    /// The form's live behaviour. The fields are rebuilt after every save, so these are too.
+    fn subscribe_settings(f: &SettingsForm, window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
+        let mut subs = vec![cx.subscribe_in(&f.provider, window, |this, select, _: &gpui_kit::component::select::SelectEvent<Vec<Opt>>, window, cx| {
+            let provider = fields::select_value(select, cx);
+            if provider == this.settings.model_provider {
+                return;
+            }
+            // `modelSelections`: each provider keeps the model chosen for it.
+            let previous = this.selected_model(cx);
+            this.model_selections.insert(std::mem::replace(&mut this.settings.model_provider, provider.clone()), previous);
+            let choice = this.model_selections.get(&provider).cloned().filter(|m| !m.is_empty()).unwrap_or_else(|| agent_models(&provider)[0].0.to_string());
+            let known = agent_models(&provider).iter().any(|(id, _, _)| *id == choice);
+            fields::set_select(&this.settings.model, Some(model_options(&provider)), if known { &choice } else { "__custom__" }, window, cx);
+            this.settings.custom_model.update(cx, |i, cx| i.set_value(if known { String::new() } else { choice }, window, cx));
+            cx.notify();
+        })];
+        for select in [&f.model, &f.stt_provider] {
+            subs.push(cx.subscribe_in(select, window, |_, _, _: &gpui_kit::component::select::SelectEvent<Vec<Opt>>, _, cx| cx.notify()));
+        }
+        let inputs = [&f.custom_model, &f.agent_key, &f.stt_key, &f.opacity].into_iter().chain(f.shortcuts.iter().map(|(_, _, input)| input));
+        for input in inputs {
+            subs.push(fields::on_enter(input, window, cx, |this, _, cx| this.save_settings(cx)));
+        }
+        subs
+    }
+
+    /// `selectedModel`.
+    fn selected_model(&self, cx: &App) -> String {
+        let model = fields::select_value(&self.settings.model, cx);
+        if model == "__custom__" { fields::input_value(&self.settings.custom_model, cx) } else { model }
+    }
+
+    fn save_settings(&mut self, cx: &mut Context<Self>) {
+        let state = &self.store.read(cx).state;
+        if state.busy || state.listening || state.session_started_at.is_some() {
+            return;
+        }
+        let input = self.settings_input(cx);
+        Store::dispatch(&self.store, Action::SaveSettings(input), cx);
     }
 
     fn build_settings(state: &AppState, window: &mut Window, cx: &mut App) -> SettingsForm {
@@ -223,6 +306,7 @@ impl WorkspaceView {
                 window,
                 cx,
             ),
+            auto_answer: fields::new_select(vec![Opt::new("off", "Off"), Opt::new("on", "On · system audio only")], &v("AUTO_ANSWER"), window, cx),
             meeting_language: fields::new_select(languages.clone(), &v("MEETING_AUDIO_LANGUAGE"), window, cx),
             output_language: fields::new_select(languages, &v("OUTPUT_LANGUAGE"), window, cx),
             stt_key: fields::new_input("", "Enter your transcription API key", true, window, cx),
@@ -234,6 +318,7 @@ impl WorkspaceView {
             opacity: fields::new_input(&v("OVERLAY_OPACITY"), "", false, window, cx),
             display: fields::new_select(displays, &saved_display, window, cx),
             auto_launch: fields::new_select(vec![Opt::new("off", "Off"), Opt::new("on", "On")], &v("AUTO_LAUNCH"), window, cx),
+            model_provider: provider,
             saving: false,
         }
     }
@@ -242,20 +327,21 @@ impl WorkspaceView {
     pub fn reload_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let state = self.store.read(cx).state.clone();
         self.settings = Self::build_settings(&state, window, cx);
+        self._settings_subscriptions = Self::subscribe_settings(&self.settings, window, cx);
         cx.notify();
     }
 
     /// The form values as the settings map sent to `save_settings`.
     pub fn settings_input(&self, cx: &App) -> Vec<(String, String)> {
         let f = &self.settings;
-        let model = fields::select_value(&f.model, cx);
-        let model = if model == "__custom__" { fields::input_value(&f.custom_model, cx) } else { model };
+        let model = self.selected_model(cx);
         let mut out = vec![
             ("AGENT_PROVIDER".to_string(), fields::select_value(&f.provider, cx)),
             ("AGENT_MODEL".to_string(), model),
             ("AGENT_API_KEY".to_string(), fields::input_value(&f.agent_key, cx)),
             ("STT_PROVIDER".to_string(), fields::select_value(&f.stt_provider, cx)),
             ("AUDIO_SOURCE".to_string(), fields::select_value(&f.audio_source, cx)),
+            ("AUTO_ANSWER".to_string(), fields::select_value(&f.auto_answer, cx)),
             ("MEETING_AUDIO_LANGUAGE".to_string(), fields::select_value(&f.meeting_language, cx)),
             ("OUTPUT_LANGUAGE".to_string(), fields::select_value(&f.output_language, cx)),
             ("STT_PROVIDER_API_KEY".to_string(), fields::input_value(&f.stt_key, cx)),
@@ -310,7 +396,13 @@ impl WorkspaceView {
                     d.bg(t::line()).shadow(vec![BoxShadow { color: rgba(0x514a4655).into(), offset: point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(1.), inset: true }])
                 })
                 .when(!active, |d| d.hover(|s| s.bg(t::nav_hover())))
-                .on_click(move |_, _, cx| Store::dispatch(&store, Action::OpenPage(page), cx))
+                // On press and ahead of other listeners: an open dropdown closes on a press
+                // outside it and keeps that press to itself.
+                .capture_any_mouse_down(move |event, _, cx| {
+                    if event.button == MouseButton::Left {
+                        Store::dispatch(&store, Action::OpenPage(page), cx);
+                    }
+                })
                 .child(div().w(px(22.)).font_family("Segoe UI Symbol").text_size(px(20.)).line_height(px(27.67)).text_color(t::nav_icon()).child(icon))
                 .child(label)
                 .when_some(count, |d, n| {
@@ -539,13 +631,14 @@ impl WorkspaceView {
 
         let conversation = (!state.conversation.is_empty()).then(|| {
             // `.conversation` is an <ol> with the default 1em (14 px) block margins.
-            div().flex().flex_col().mt(px(4.)).mb(px(14.)).children(state.conversation.iter().map(|turn| {
+            div().id("conversation").flex().flex_col().mt(px(4.)).mb(px(14.)).max_h(px(260.)).overflow_y_scroll().track_scroll(&self.page_state.conversation_scroll).children(state.conversation.iter().map(|turn| {
                 div()
+                    .flex_none()
                     .border_t_1()
                     .border_color(t::line())
                     .pt(px(12.))
                     .child(div().line_height(px(18.6)).text_size(px(12.)).font_weight(FontWeight::BOLD).text_color(t::conversation_q()).child(turn.question.clone()))
-                    .child(div().mt(px(7.)).mb(px(12.)).text_size(px(13.)).line_height(relative(1.7)).child(turn.answer.clone()))
+                    .child(div().mt(px(7.)).mb(px(12.)).child(markdown::render_at(&turn.answer, 13., t::ink().into())))
             }))
         });
 
@@ -579,13 +672,29 @@ impl WorkspaceView {
                             .child("Mode")
                             .child(div().w(px(160.)).child(fields::select_sized(&self.mode_select, 32., 10.))),
                     )
-                    .child(kit::text_button("new-mode", "New mode", None, false, self.act(Action::OpenPage(Page::Modes))))
+                    .child(kit::text_button("new-mode", "New mode", None, false, {
+                        let view = cx.entity();
+                        Box::new(move |_, window, cx| {
+                            view.update(cx, |v, cx| {
+                                pages::open_mode_editor(v, None, window, cx);
+                                Store::dispatch(&v.store, Action::OpenPage(Page::Modes), cx);
+                            })
+                        })
+                    }))
                     .child(kit::text_button(
                         "edit-mode",
                         if mode.as_ref().is_some_and(|m| !m.built_in) { "Edit mode" } else { "Customize mode" },
                         None,
                         false,
-                        self.act(Action::OpenPage(Page::Modes)),
+                        {
+                            let view = cx.entity();
+                            Box::new(move |_, window, cx| {
+                                view.update(cx, |v, cx| {
+                                    pages::open_selected_mode(v, false, window, cx);
+                                    Store::dispatch(&v.store, Action::OpenPage(Page::Modes), cx);
+                                })
+                            })
+                        },
                     )),
             )
             .children(conversation)
@@ -646,7 +755,7 @@ impl WorkspaceView {
             .child(if reply_text.is_empty() {
                 div().p(px(20.)).min_h(px(108.)).text_size(px(12.)).line_height(relative(1.8)).text_color(t::reply_empty()).child("Your response will appear here and in the floating overlay.")
             } else {
-                div().p(px(20.)).min_h(px(108.)).text_size(px(14.)).line_height(relative(1.75)).child(reply_text)
+                div().p(px(20.)).min_h(px(108.)).child(markdown::render_at(&reply_text, 14., t::ink().into()))
             });
 
         let footer = div()
@@ -714,9 +823,17 @@ impl WorkspaceView {
         })
     }
 
-    fn transcript_page(&self, state: &AppState) -> Div {
+    fn transcript_page(&mut self, state: &AppState, max_height: f32) -> Div {
         let text = state.transcript.trim().to_string();
         let empty = text.is_empty();
+        // `renderTranscript`: follow new speech unless the user scrolled up.
+        if text != self.last_transcript {
+            let scroll = &self.page_state.transcript_scroll;
+            if f32::from(scroll.max_offset().y + scroll.offset().y) <= 48. {
+                scroll.scroll_to_bottom();
+            }
+            self.last_transcript = text.clone();
+        }
         div()
             .child(div().mb(px(30.)).child(kit::h1("Transcript")).child(kit::subtitle("What the copilot has heard in this meeting.")))
             .child(
@@ -740,6 +857,7 @@ impl WorkspaceView {
                     )
                     .child(if empty {
                         div()
+                            .id("transcript")
                             .p(px(20.))
                             .min_h(px(108.))
                             .text_size(px(12.))
@@ -751,7 +869,16 @@ impl WorkspaceView {
                                 "Cloud transcripts appear when you pause or stop recording."
                             })
                     } else {
-                        div().p(px(20.)).min_h(px(108.)).text_size(px(14.)).line_height(relative(1.75)).child(text)
+                        div()
+                            .id("transcript")
+                            .p(px(20.))
+                            .min_h(px(108.))
+                            .max_h(px(max_height))
+                            .overflow_y_scroll()
+                            .track_scroll(&self.page_state.transcript_scroll)
+                            .text_size(px(14.))
+                            .line_height(relative(1.75))
+                            .child(text)
                     }),
             )
     }
@@ -841,6 +968,7 @@ impl WorkspaceView {
                             .grid_cols(2)
                             .gap(px(18.))
                             .child(kit::field("Audio source", fields::select_el(&f.audio_source)))
+                            .child(kit::field("Auto-answer interview prompts", fields::select_el(&f.auto_answer)))
                             .child(kit::field("Meeting audio language", fields::select_el(&f.meeting_language)))
                             .child(kit::field("AI output language", fields::select_el(&f.output_language))),
                     )
@@ -918,11 +1046,10 @@ impl WorkspaceView {
                     .child(hint)
                     .child(kit::primary_button("save-settings", "Save settings", None, blocked, {
                         let view = self.view.clone();
-                        let store = self.store.clone();
                         Box::new(move |_, _, cx| {
-                            let Some(view) = view.upgrade() else { return };
-                            let input = view.read(cx).settings_input(cx);
-                            Store::dispatch(&store, Action::SaveSettings(input), cx);
+                            if let Some(view) = view.upgrade() {
+                                view.update(cx, |v, cx| v.save_settings(cx));
+                            }
                         })
                     })),
             )
@@ -962,11 +1089,13 @@ impl Render for WorkspaceView {
             window.focus(&self.focus, cx);
         }
         let state = self.store.read(cx).state.clone();
+        // `.transcript-body { max-height: min(60vh, 560px) }`
+        let transcript_max = (f32::from(window.viewport_size().height) * 0.6).min(560.);
         let page: Div = match state.page {
             Page::Meeting => self.meeting_page(&state, cx),
-            Page::Transcript => self.transcript_page(&state),
+            Page::Transcript => self.transcript_page(&state, transcript_max),
             Page::Settings => self.settings_page(&state, cx),
-            Page::History => pages::history_page(self, &state, cx),
+            Page::History => pages::history_page(self, &state, transcript_max, cx),
             Page::Context => pages::context_page(self, &state, cx),
             Page::Modes => pages::modes_page(self, &state, cx),
         };

@@ -1137,6 +1137,7 @@ dependencies = [
  "bytes",
  "copilot-core",
  "futures-util",
+ "regex",
  "reqwest",
  "serde",
  "serde_json",

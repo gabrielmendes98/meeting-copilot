@@ -25,7 +25,7 @@ fn template_prompts_match_agent_ts() {
     assert_eq!(CODING_RESPONSE_RULES, template_literal(&source, "CODING_RESPONSE_RULES"));
     assert_eq!(SCREENSHOT_PROMPT, template_literal(&source, "SCREENSHOT_PROMPT"));
     assert_eq!(FULL_SCREENSHOT_PROMPT, template_literal(&source, "FULL_SCREENSHOT_PROMPT"));
-    for literal in [ASK_PROMPT, ARCHIVE_PROMPT, SMART_PROMPT, NO_QUESTION_PROMPT, NOTES_PROMPT, COMBINE_NOTES_PROMPT] {
+    for literal in [ASK_PROMPT, INTERVIEW_PROMPT, ARCHIVE_PROMPT, SMART_PROMPT, NO_QUESTION_PROMPT, NOTES_PROMPT, COMBINE_NOTES_PROMPT] {
         assert!(source.contains(&format!("\"{literal}\"")), "{literal} not in agent.ts");
     }
     assert!(source.contains(

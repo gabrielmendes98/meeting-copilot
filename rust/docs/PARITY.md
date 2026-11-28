@@ -6,8 +6,9 @@ How each part of the original is reproduced, how it was checked, and where the p
 
 | Check | Result |
 | --- | --- |
-| `cargo test --workspace` | 193 tests passed (core 47, ai 73, platform 28, mock 41, app 4) before the replay suite was added |
-| Parity replay (`crates/*/tests/parity_replay.rs`) over `parity/fixtures` | see the replay report below |
+| `cargo test --workspace` | 219 tests passed, including the parity replay (`crates/*/tests/parity_replay.rs`) of 1,184 recorded cases |
+| `e2e/hidden_desktop.py` (hidden Windows desktop) | 31/31 checks passed |
+| `main` at `d5c431d` (2026-11-27) | auto-answer, the improve-solution shortcut, the Sol speed tiers and the new prompts and templates are ported |
 | Platform probes (`cargo run -p copilot-platform --example probe_*`) | 8/8 PASS: loopback 440 Hz peak 0.201, screen, hotkey, secrets, window (31 checks), single instance, autostart, tray |
 | `cook/tools/flows.py` against the Docker mock | 40/40 checks passed |
 | `cook/tools/e2e.py` (real hotkeys, audio played through the speakers) | session → 6.1 s 16 kHz chunks with `prompt` hint → streamed answer in the overlay → notes on end |
@@ -21,6 +22,7 @@ How each part of the original is reproduced, how it was checked, and where the p
 | `src/providers/*`, `src/transcription/config.ts` | `copilot-core::config`, `copilot-ai::openai` | core/ai tests, replay `agent_config`, `transcription_config`, `openai_adapter` |
 | `src/agent.ts` | `copilot-ai::{prompts, request, notes}` | ai tests (prompts compared with the TS source), replay `agent_requests` |
 | `src/transcription/cloud.ts` | `copilot-ai::stt` | ai tests, replay `cloud_stt`, e2e mock log |
+| `src/auto-answer.ts` | `copilot-ai::auto_answer`, `app::controller` | replay `auto_answer`, unit tests, a live session with the mock |
 | `src/live-session.ts`, `native/audio-capture` | `copilot-ai::{audio, live}`, `copilot-platform::audio` | ai tests, probe_audio, e2e |
 | `src/wav.ts` | `copilot-ai::audio` | ai tests, replay `wav` |
 | `src/meeting-history.ts` | `copilot-core::history` | core tests, replay `history`, flows |
@@ -44,8 +46,11 @@ How each part of the original is reproduced, how it was checked, and where the p
 8. **Cancellation** of a streamed answer returns "Request was aborted." internally (the UI shows "Response stopped." as before).
 9. **PDF** text comes from `pdf-extract`; whitespace can differ from pdf.js.
 10. **Errors** from the secret store read "Credential storage is unavailable. Settings were not saved. (…)".
+11. **Workspace answers** are shown as Markdown (the original shows the raw text there, and Markdown only in the overlay).
+12. **After a screenshot** the workspace comes back as it was, focused only if it was focused (the original always focuses it).
 
 ## Known gaps
 
 - A default shortcut held by another app (here: Ctrl+Alt+Space) shows the original's registration error at startup and blocks Settings saves until changed — same as the original, but it can surprise on Windows.
-- Not verified here: live OpenAI/Groq calls (no keys; all checks used the mock), macOS (not built), multi-monitor and mixed-DPI placement (one 1920×1080 display at 100 %), microphone capture with real speech (the microphone was silent).
+- Auto-answer detects speech in the captured 10 ms frames; the original measures ScreenCaptureKit buffers. The threshold and the 150 ms spacing are the same.
+- Not verified here: live OpenAI/Groq calls (all checks used the mock), macOS (not built), multi-monitor and mixed-DPI placement (one 1920×1080 display at 100 %), microphone capture with real speech (the microphone was silent).

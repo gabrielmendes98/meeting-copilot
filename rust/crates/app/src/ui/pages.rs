@@ -28,7 +28,15 @@ pub struct PageState {
     /// `<details id="history-question-panel">`.
     pub question_panel_open: bool,
     pub mode_refs: Vec<String>,
+    /// `markModeEdited`: the template was changed, so "Use this mode" is hidden.
+    pub mode_edited: bool,
+    pub mode_import_status: String,
+    /// Library document ids before "Add reference files" in the mode editor.
+    pub mode_import_from: Option<Vec<String>>,
     pub search_generation: u64,
+    pub transcript_scroll: ScrollHandle,
+    pub meeting_transcript_scroll: ScrollHandle,
+    pub conversation_scroll: ScrollHandle,
 }
 
 impl PageState {
@@ -49,7 +57,13 @@ impl PageState {
             mode_all_refs: true,
             question_panel_open: false,
             mode_refs: Vec::new(),
+            mode_edited: false,
+            mode_import_status: String::new(),
+            mode_import_from: None,
             search_generation: 0,
+            transcript_scroll: ScrollHandle::new(),
+            meeting_transcript_scroll: ScrollHandle::new(),
+            conversation_scroll: ScrollHandle::new(),
         }
     }
 }
@@ -66,8 +80,28 @@ fn format_date(ms: i64) -> String {
         .unwrap_or_default()
 }
 
-pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<WorkspaceView>) -> Div {
+/// `askHistory(id, filter, prompt)`: the prompt defaults to the question, then the search text.
+pub fn ask_history(v: &mut WorkspaceView, id: Option<String>, prompt: String, window: &mut Window, cx: &mut Context<WorkspaceView>) {
+    let ps = &mut v.page_state;
+    let search = fields::input_value(&ps.history_search, cx);
+    let prompt = [prompt, fields::input_value(&ps.history_question, cx), search.clone()].into_iter().find(|p| !p.is_empty()).unwrap_or_default();
+    if prompt.trim().is_empty() {
+        ps.question_panel_open = true;
+        ps.history_question.update(cx, |i, cx| i.focus(window, cx));
+        cx.notify();
+        return;
+    }
+    if v.store.read(cx).state.busy {
+        return;
+    }
+    ps.history_answer = Some("Thinking…".into());
+    cx.notify();
+    Store::dispatch(&v.store, Action::AskHistory { id, question: prompt, query: search }, cx);
+}
+
+pub fn history_page(view: &mut WorkspaceView, state: &AppState, transcript_max: f32, cx: &mut Context<WorkspaceView>) -> Div {
     let store = view.store.clone();
+    let entity = cx.entity();
     let ps = &view.page_state;
     let query = fields::input_value(&ps.history_search, cx);
     let new_chat = kit::shortcut_label(&state.setting("CLEAR_CHAT_HOTKEY"));
@@ -80,7 +114,7 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
             .p(px(30.))
             .text_size(px(12.))
             .text_color(rgb(0x8b7b6e))
-            .child(if query.trim().is_empty() { "No sessions yet. End a meeting to save it here." } else { "No sessions match that search." })
+            .child(if query.trim().is_empty() { "No sessions yet. Completed meetings with speech will appear here." } else { "No sessions match that search." })
             .into_any_element()]
     } else {
         state
@@ -147,7 +181,7 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
                         })
                         .child("←"),
                 )
-                .child(div().flex_1().h(px(48.)).flex().items_center().child(gpui_kit::component::input::Input::new(&ps.history_search).appearance(false).px(px(0.)).text_size(px(18.))))
+                .child(div().flex_1().h(px(48.)).flex().items_center().child(gpui_kit::component::input::Input::new(&ps.history_search).appearance(false).px(px(0.)).py(px(0.)).text_size(px(18.)).line_height(px(28.)).h(px(40.))))
                 .child(
                     div()
                         .id("history-search-icon")
@@ -157,20 +191,16 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
                         .justify_center()
                         .text_size(px(21.))
                         .text_color(rgb(0xd2c7be))
-                        .cursor_pointer()
-                        .on_click({
+                        .when_some(state.meetings.first().map(|m| m.id.clone()), |d, id| {
                             let s = store.clone();
-                            let input = ps.history_search.clone();
-                            move |_, _, cx| {
-                                let q = input.read(cx).value().to_string();
-                                Store::dispatch(&s, Action::SearchMeetings(q), cx)
-                            }
+                            d.cursor_pointer().on_click(move |_, _, cx| Store::dispatch(&s, Action::OpenMeeting(id.clone()), cx))
                         })
+                        .when(state.meetings.is_empty(), |d| d.opacity(0.45))
                         .child("⌕"),
                 ),
         )
         .when(!query.trim().is_empty(), |d| {
-            let s = store.clone();
+            let e_ask = entity.clone();
             let q = query.clone();
             d.child(
                 div()
@@ -185,8 +215,14 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
                     .rounded(px(11.))
                     .bg(rgb(0x36312c))
                     .text_color(rgb(0xeae1d9))
-                    .cursor_pointer()
-                    .on_click(move |_, _, cx| Store::dispatch(&s, Action::AskHistory { id: None, question: q.clone(), query: q.clone() }, cx))
+                    .when(state.busy, |d| d.opacity(0.45))
+                    .when(!state.busy, |d| {
+                        d.cursor_pointer().on_click({
+                            let e = e_ask.clone();
+                            let q = q.clone();
+                            move |_, window, cx| e.update(cx, |v, cx| ask_history(v, None, q.clone(), window, cx))
+                        })
+                    })
                     .child(div().size(px(38.)).flex().items_center().justify_center().rounded(px(10.)).bg(rgb(0x474037)).text_size(px(22.)).child("✧"))
                     .child(div().text_size(px(15.)).font_weight(FontWeight::MEDIUM).child(format!("Ask “{}”", query.trim())))
                     .child(div().ml_auto().child(kit::kbd("Ask AI", false))),
@@ -225,7 +261,16 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
                     div()
                         .flex()
                         .items_center()
-                        .child(kit::text_button("history-new-chat", "New chat", None, false, act(&store, Action::NewChat)))
+                        .child(kit::text_button("history-new-chat", "New chat", None, state.busy, {
+                            let e = entity.clone();
+                            Box::new(move |_, window, cx| {
+                                e.update(cx, |v, cx| {
+                                    Store::dispatch(&v.store, Action::NewChat, cx);
+                                    Store::dispatch(&v.store, Action::OpenPage(Page::Meeting), cx);
+                                    v.question.update(cx, |q, cx| q.focus(window, cx));
+                                })
+                            })
+                        }))
                         .child(div().ml(px(6.)).px(px(5.)).py(px(3.)).rounded(px(5.)).bg(rgb(0x453a31)).child(kit::kbd(new_chat, false))),
                 ),
         );
@@ -252,28 +297,43 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
                             Store::dispatch(&s, Action::SaveMeeting { id: id.clone(), title, notes }, cx)
                         })
                     }))
-                    .child(kit::secondary_button("generate-notes", "Generate notes", None, state.busy, act(&store, Action::GenerateNotes(id.clone()))))
+                    .child(kit::secondary_button("generate-notes", "Generate notes", None, state.busy, {
+                        let s = store.clone();
+                        let id = id.clone();
+                        if fields::textarea_value(&ps.meeting_notes, cx).is_empty() {
+                            act(&store, Action::GenerateNotes(id))
+                        } else {
+                            kit::confirm("Replace these notes with a new AI summary?", move |cx| Store::dispatch(&s, Action::GenerateNotes(id.clone()), cx))
+                        }
+                    }))
                     .child(kit::text_button("export-meeting", "Export Markdown", None, false, act(&store, Action::ExportMeeting { id: id.clone(), copy: false })))
                     .child(kit::text_button("copy-meeting", "Copy Markdown", None, false, act(&store, Action::ExportMeeting { id: id.clone(), copy: true })))
                     .child(kit::text_button("copy-meeting-transcript", "Copy transcript", None, false, act(&store, Action::CopyText(ps.meeting_transcript.clone()))))
                     .child(kit::text_button("ask-this-meeting", "Ask about this meeting", None, state.busy, {
+                        let e = entity.clone();
+                        let id = id.clone();
+                        Box::new(move |_, window, cx| e.update(cx, |v, cx| ask_history(v, Some(id.clone()), String::new(), window, cx)))
+                    }))
+                    .child(kit::text_button("delete-meeting", "Delete", None, state.busy, {
                         let s = store.clone();
                         let id = id.clone();
-                        let input = ps.history_question.clone();
-                        Box::new(move |_, window, cx| {
-                            let question = input.read(cx).value().to_string();
-                            if question.trim().is_empty() {
-                                input.update(cx, |i, cx| i.focus(window, cx));
-                                Store::dispatch(&s, Action::Notify { text: "Enter a question about this meeting first.".into(), error: true }, cx);
-                                return;
-                            }
-                            Store::dispatch(&s, Action::AskHistory { id: Some(id.clone()), question, query: String::new() }, cx)
-                        })
-                    }))
-                    .child(kit::text_button("delete-meeting", "Delete", None, state.busy, act(&store, Action::DeleteMeeting(id.clone())))),
+                        kit::confirm("Delete this transcript and its notes from Meeting Copilot?", move |cx| Store::dispatch(&s, Action::DeleteMeeting(id.clone()), cx))
+                    })),
             )
             .child(kit::h2("Transcript").mt(px(18.)))
-            .child(div().mt(px(10.)).p(px(20.)).text_size(px(14.)).line_height(relative(1.75)).child(ps.meeting_transcript.clone()))
+            .child(
+                div()
+                    .id("meeting-transcript")
+                    .mt(px(10.))
+                    .p(px(20.))
+                    .min_h(px(108.))
+                    .max_h(px(transcript_max))
+                    .overflow_y_scroll()
+                    .track_scroll(&ps.meeting_transcript_scroll)
+                    .text_size(px(14.))
+                    .line_height(relative(1.75))
+                    .child(ps.meeting_transcript.clone()),
+            )
     });
 
     let panel_open = ps.question_panel_open;
@@ -301,18 +361,12 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
                         .child(if panel_open { "▾" } else { "▸" })
                         .child("Ask a specific question or ask about a selected meeting"),
                 )
-                .when(panel_open || ps.selected_meeting.is_some(), |d| d.child(
+                .when(panel_open, |d| d.child(
                     kit::settings_card().mt(px(14.)).child(kit::field(
                         "Your question",
                         div().flex().items_center().gap(px(10.)).child(fields::input_el(&ps.history_question).flex_1()).child(kit::secondary_button("submit-history-question", "Ask matches", None, state.busy, {
-                            let s = store.clone();
-                            let input = ps.history_question.clone();
-                            let selected = ps.selected_meeting.clone();
-                            let q = query.clone();
-                            Box::new(move |_, _, cx| {
-                                let question = input.read(cx).value().to_string();
-                                Store::dispatch(&s, Action::AskHistory { id: selected.clone(), question, query: q.clone() }, cx)
-                            })
+                            let e = entity.clone();
+                            Box::new(move |_, window, cx| e.update(cx, |v, cx| ask_history(v, None, String::new(), window, cx)))
                         })),
                     )),
                 )),
@@ -433,7 +487,6 @@ pub fn context_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
 }
 
 pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<WorkspaceView>) -> Div {
-    let store = view.store.clone();
     let entity = cx.entity();
     let ps = &view.page_state;
     let open_id = ps.previewing_mode.clone();
@@ -483,13 +536,6 @@ pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<W
         } else {
             "Instructions and selected documents guide AI responses while this mode is active."
         };
-        let built_in = mode.as_ref().is_some_and(|m| m.built_in);
-        let is_active = mode.as_ref().is_some_and(|m| m.id == state.selected_mode);
-        let name = ps.mode_name.clone();
-        let instructions = ps.mode_instructions.clone();
-        let s_save = store.clone();
-        let e_save = entity.clone();
-        let e_cancel = entity.clone();
         div()
             .flex()
             .flex_col()
@@ -506,7 +552,7 @@ pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<W
             .child(div().mb(px(25.)).text_size(px(12.)).line_height(relative(1.8)).text_color(t::muted()).child(hint))
             .child(kit::field("Mode name", fields::input_el(&ps.mode_name)).mb(px(17.)))
             .child(kit::field("Meeting context", fields::textarea_el(&ps.mode_instructions, 190.)).mb(px(17.)))
-            .child(references_fieldset(state, ps, &store, &entity))
+            .child(references_fieldset(state, ps, &entity))
     });
 
     div()
@@ -565,17 +611,70 @@ pub fn open_mode_editor(v: &mut WorkspaceView, mode: Option<&ModeInfo>, window: 
     };
     let instructions = mode.map(|m| m.instructions.clone()).unwrap_or_default();
     let ps = &mut v.page_state;
+    ps.mode_edited = false;
+    ps.mode_import_status.clear();
+    ps.mode_import_from = None;
     ps.previewing_mode = mode.map(|m| m.id.clone());
     ps.editing_mode = Some(custom.map(|m| m.id.clone()));
     ps.mode_all_refs = custom.is_some_and(|m| m.reference_ids.is_none());
     ps.mode_refs = custom.and_then(|m| m.reference_ids.clone()).unwrap_or_default();
     ps.mode_name.update(cx, |i, cx| i.set_value(name, window, cx));
     ps.mode_instructions.update(cx, |i, cx| i.set_value(instructions, window, cx));
+    // Filling the form is not an edit; the change events arrive after this.
+    ps.mode_name.update(cx, |i, cx| i.focus(window, cx));
+    cx.defer_in(window, |v, _, cx| {
+        v.page_state.mode_edited = false;
+        cx.notify();
+    });
+    cx.notify();
+}
+
+/// Clicking Modes opens the active mode when no editor is open.
+pub fn open_selected_mode(v: &mut WorkspaceView, only_if_closed: bool, window: &mut Window, cx: &mut Context<WorkspaceView>) {
+    if only_if_closed && v.page_state.editing_mode.is_some() {
+        return;
+    }
+    let mode = v.store.read(cx).state.active_mode().cloned();
+    open_mode_editor(v, mode.as_ref(), window, cx);
+}
+
+/// The mode editor's form submit.
+pub fn save_mode(v: &mut WorkspaceView, cx: &mut Context<WorkspaceView>) {
+    let ps = &v.page_state;
+    let Some(custom_id) = ps.editing_mode.clone() else { return };
+    if v.store.read(cx).state.busy {
+        return;
+    }
+    let title = fields::input_value(&ps.mode_name, cx);
+    let instructions = fields::textarea_value(&ps.mode_instructions, cx);
+    let references = Some(if ps.mode_all_refs { None } else { Some(ps.mode_refs.clone()) });
+    Store::dispatch(&v.store, Action::SaveMode { id: custom_id, title, instructions, references }, cx);
+}
+
+/// Reference files imported from the mode editor are selected for that mode.
+pub fn apply_mode_import(v: &mut WorkspaceView, cx: &mut Context<WorkspaceView>) {
+    let Some(previous) = v.page_state.mode_import_from.take() else { return };
+    let files = v.store.read(cx).state.context_files.clone();
+    let imported: Vec<_> = files.iter().filter(|f| !previous.contains(&f.id)).collect();
+    let failures: Vec<_> = imported.iter().filter(|f| !f.available).collect();
+    v.page_state.mode_import_status = if !failures.is_empty() {
+        failures.iter().map(|f| format!("{}: {}", f.name, f.error.clone().unwrap_or_else(|| "Could not read this file.".into()))).collect::<Vec<_>>().join(" ")
+    } else if !imported.is_empty() {
+        format!("{} reference file{} added. Save and activate to apply your selection.", imported.len(), if imported.len() == 1 { "" } else { "s" })
+    } else {
+        "No new files added.".into()
+    };
+    for file in imported.iter().filter(|f| f.available) {
+        if !v.page_state.mode_refs.contains(&file.id) {
+            v.page_state.mode_refs.push(file.id.clone());
+        }
+    }
+    v.page_state.mode_edited = true;
     cx.notify();
 }
 
 /// The mode editor's "Files" fieldset (`#mode-references`).
-fn references_fieldset(state: &AppState, ps: &PageState, store: &Entity<Store>, entity: &Entity<WorkspaceView>) -> Div {
+fn references_fieldset(state: &AppState, ps: &PageState, entity: &Entity<WorkspaceView>) -> Div {
     let all = ps.mode_all_refs;
     let files: Vec<AnyElement> = state
         .context_files
@@ -596,6 +695,7 @@ fn references_fieldset(state: &AppState, ps: &PageState, store: &Entity<Store>, 
                 .cursor_pointer()
                 .on_click(move |_, _, cx| {
                     e.update(cx, |v, cx| {
+                        v.page_state.mode_edited = true;
                         let refs = &mut v.page_state.mode_refs;
                         if let Some(i) = refs.iter().position(|r| r == &id) {
                             refs.remove(i);
@@ -634,13 +734,22 @@ fn references_fieldset(state: &AppState, ps: &PageState, store: &Entity<Store>, 
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(0x3b322b)))
                 .on_click({
-                    let s = store.clone();
-                    move |_, _, cx| Store::dispatch(&s, Action::AddContext, cx)
+                    let e = entity.clone();
+                    move |_, _, cx| {
+                        e.update(cx, |v, cx| {
+                            v.page_state.mode_edited = true;
+                            v.page_state.mode_import_from = Some(v.store.read(cx).state.context_files.iter().map(|f| f.id.clone()).collect());
+                            Store::dispatch(&v.store, Action::AddContext, cx);
+                        })
+                    }
                 })
                 .child(div().text_size(px(25.)).text_color(rgb(0xa28f7e)).child("＋"))
                 .child(div().text_size(px(12.)).font_weight(FontWeight::MEDIUM).child("Add reference files"))
                 .child(div().text_size(px(11.)).text_color(rgb(0x9e8f83)).child("Click to browse files for this mode.")),
         )
+        .when(!ps.mode_import_status.is_empty(), |d| {
+            d.child(div().mb(px(14.)).text_size(px(11.)).line_height(relative(1.7)).text_color(t::muted()).child(ps.mode_import_status.clone()))
+        })
         .child(
             div()
                 .id("mode-all-references")
@@ -653,6 +762,7 @@ fn references_fieldset(state: &AppState, ps: &PageState, store: &Entity<Store>, 
                 .cursor_pointer()
                 .on_click(move |_, _, cx| {
                     e_all.update(cx, |v, cx| {
+                        v.page_state.mode_edited = true;
                         v.page_state.mode_all_refs = !v.page_state.mode_all_refs;
                         cx.notify();
                     })
@@ -681,9 +791,6 @@ pub fn mode_actions(view: &WorkspaceView, state: &AppState, cx: &mut Context<Wor
     let custom_id = ps.editing_mode.clone().flatten();
     let built_in = mode.as_ref().is_some_and(|m| m.built_in);
     let is_active = mode.as_ref().is_some_and(|m| m.id == state.selected_mode);
-    let name = ps.mode_name.clone();
-    let instructions = ps.mode_instructions.clone();
-    let s_save = store.clone();
     let e_save = entity.clone();
     let e_cancel = entity.clone();
     Some(div()
@@ -693,33 +800,26 @@ pub fn mode_actions(view: &WorkspaceView, state: &AppState, cx: &mut Context<Wor
                     .py(px(14.))
                     .border_t_1()
                     .border_color(t::line())
-                    .when_some(mode.as_ref().filter(|_| built_in).map(|m| m.id.clone()), |d, id| {
+                    .when_some(mode.as_ref().filter(|_| built_in && !ps.mode_edited).map(|m| m.id.clone()), |d, id| {
                         d.child(kit::primary_button("mode-use-template", if is_active { "Active" } else { "Use this mode" }, None, is_active, act(&store, Action::ChooseMode(id))))
                     })
-                    .child(kit::secondary_button("mode-save", "Save and activate", None, state.busy, {
-                        let custom_id = custom_id.clone();
-                        Box::new(move |_, _, cx| {
-                            let title = name.read(cx).value().to_string();
-                            let body = instructions.read(cx).value().to_string();
-                            let (all, refs) = {
-                                let ps = &e_save.read(cx).page_state;
-                                (ps.mode_all_refs, ps.mode_refs.clone())
-                            };
-                            let references = Some(if all { None } else { Some(refs) });
-                            Store::dispatch(&s_save, Action::SaveMode { id: custom_id.clone(), title, instructions: body, references }, cx);
-                            e_save.update(cx, |v, cx| {
-                                v.page_state.editing_mode = None;
-                                cx.notify()
-                            });
-                        })
-                    }))
+                    .child(kit::secondary_button("mode-save", "Save and activate", None, state.busy, Box::new(move |_, _, cx| e_save.update(cx, save_mode))))
                     .child(kit::text_button("mode-cancel", "Cancel", None, false, Box::new(move |_, _, cx| {
                         e_cancel.update(cx, |v, cx| {
                             v.page_state.editing_mode = None;
                             cx.notify()
                         })
                     })))
-                    .when_some(custom_id.clone(), |d, id| d.child(kit::text_button("mode-delete", "Delete mode", None, false, act(&store, Action::DeleteMode(id))))),
+                    .when_some(custom_id.clone(), |d, id| {
+                        let e = entity.clone();
+                        d.child(kit::text_button("mode-delete", "Delete mode", None, false, kit::confirm("Delete this custom mode?", move |cx| {
+                            e.update(cx, |v, cx| {
+                                Store::dispatch(&v.store, Action::DeleteMode(id.clone()), cx);
+                                v.page_state.editing_mode = None;
+                                cx.notify();
+                            })
+                        })))
+                    }),
             
     )
 }

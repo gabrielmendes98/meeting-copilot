@@ -3,6 +3,7 @@
 //! `axum` servers on 127.0.0.1.
 
 mod audio;
+mod auto_answer;
 mod live;
 mod notes;
 mod openai;

@@ -24,6 +24,7 @@ use std::time::Duration;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use copilot_ai::audio::{NO_AUDIO_MESSAGE, SILENT_AUDIO_MESSAGE, assert_wav_has_audio, wav_has_audio};
+use copilot_ai::auto_answer::{is_acknowledgment, is_interview_prompt};
 use copilot_ai::notes::meeting_notes;
 use copilot_ai::openai::OpenAiProvider;
 use copilot_ai::request::{
@@ -753,6 +754,7 @@ async fn openai_adapter_replays() {
         let config = read_agent_config(&env_of(&input["env"])).unwrap();
         assert_eq!(config.base_url, "https://api.openai.com/v1");
         let provider = OpenAiProvider::new(config.api_key, config.model, format!("{base}/v1"))
+            .with_service_tier(config.service_tier)
             .with_retry_delay(Duration::ZERO);
         let mut updates = Vec::new();
         let result = provider
@@ -787,7 +789,7 @@ async fn openai_adapter_replays() {
         }
         replay.check_against(&case, expected_of(&case), result.map(|result| json!({ "result": result })), true);
     }
-    replay.finish(35);
+    replay.finish(56);
 }
 
 // ---------------------------------------------------------------------------
@@ -908,12 +910,13 @@ fn agent_config_create_provider_replays() {
             provider: config.provider.as_str().into(),
             api_key: config.api_key,
             model: config.model,
+            service_tier: config.service_tier,
             base_url: config.base_url,
         };
         let actual = create_agent_provider(&target).map(|_| json!({ "adapter": "OpenAIProvider" }));
         replay.check(&case, actual);
     }
-    replay.finish(45);
+    replay.finish(53);
 }
 
 #[test]
@@ -941,4 +944,19 @@ fn transcription_config_create_provider_replays() {
         replay.check(&case, actual);
     }
     replay.finish(68);
+}
+
+#[test]
+fn auto_answer_replays() {
+    let mut replay = Replay::new("auto_answer");
+    for case in replay.cases() {
+        let text = case["input"]["text"].as_str().expect("text");
+        let actual = match case["fn"].as_str() {
+            Some("isAcknowledgment") => is_acknowledgment(text),
+            Some("isInterviewPrompt") => is_interview_prompt(text),
+            other => panic!("unknown auto_answer fn {other:?}"),
+        };
+        replay.check(&case, Ok(json!(actual)));
+    }
+    replay.finish(268);
 }

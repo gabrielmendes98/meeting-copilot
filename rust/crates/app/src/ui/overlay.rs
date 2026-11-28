@@ -10,6 +10,9 @@ use crate::model::Status;
 use crate::theme as t;
 use crate::ui::{kit, markdown};
 
+/// The Improve solution bar: one 17 px line with 1 px above and below.
+const IMPROVE_HEIGHT: f32 = 19.;
+
 pub struct OverlayView {
     store: Entity<Store>,
     composer: Entity<InputState>,
@@ -19,9 +22,16 @@ pub struct OverlayView {
     focus: FocusHandle,
     /// Where in the window the handle was grabbed, while it is being dragged.
     drag: Option<Point<Pixels>>,
-    /// Height of the card plus its margins, measured at the last paint.
+    /// Natural height of the card plus its margins, measured at the last paint.
     pub content_height: f32,
+    /// Height of everything in the card except the reply.
+    others_height: f32,
+    /// The measured height includes the Improve solution bar.
+    improve_measured: bool,
     pub reply_scroll: ScrollHandle,
+    transcript_scroll: ScrollHandle,
+    last_reply: String,
+    last_transcript: String,
     /// Paint the backdrop colour behind the card (reference stills only).
     pub backdrop: bool,
     /// `overlayMaxHeight()`: 55% of the work area.
@@ -78,11 +88,16 @@ impl OverlayView {
             focus: cx.focus_handle(),
             drag: None,
             content_height: 0.,
+            others_height: 0.,
+            improve_measured: false,
             reply_scroll: ScrollHandle::new(),
+            transcript_scroll: ScrollHandle::new(),
+            last_reply: String::new(),
+            last_transcript: String::new(),
             backdrop: false,
             max_height: {
                 let (_, _, _, h) = crate::win::work_area_at(0, 0);
-                (h as f32 * 0.55).round()
+                (h as f32 / window.scale_factor() * 0.55).round()
             },
             _subscriptions: subs,
         }
@@ -190,16 +205,33 @@ impl Render for OverlayView {
         let label = state.overlay.label.clone().unwrap_or_else(|| status.label().to_string());
         let reply = state.overlay.text.clone();
         let has_code = status == Status::Answer && reply.contains("```");
-        // The card's cap is the overlay's maximum (55% of the work area), not the
-        // current window height, so it can be measured taller than the window.
-        let max_h = if self.backdrop { window.viewport_size().height } else { px(self.max_height) };
-        if std::env::var("COPILOT_DEBUG").is_ok() {
-            eprintln!("overlay viewport {:?} scale {}", window.viewport_size(), window.scale_factor());
+        // `.card { max-height: calc(100vh - 20px) }`: while the window is still growing, the
+        // reply gives way (and scrolls), so the composer and toolbar stay visible.
+        let viewport = f32::from(window.viewport_size().height);
+        let max_h = px(if self.backdrop { viewport } else { self.max_height });
+        // The bar appears by itself in the middle of an answer: make room in the same frame.
+        let has_improve = has_code && !stealth;
+        let others = self.others_height + if has_improve && !self.improve_measured { IMPROVE_HEIGHT } else { 0. };
+        let reply_max = px(if self.backdrop { viewport } else { (viewport.min(self.max_height) - 20. - others).max(if viewport < self.max_height { 0. } else { 24. }) });
+
+        // `showReply`: follow the text unless the user scrolled up.
+        if reply != self.last_reply {
+            if near_bottom(&self.reply_scroll) {
+                self.reply_scroll.scroll_to_bottom();
+            }
+            self.last_reply = reply.clone();
+        }
+        if state.transcript != self.last_transcript {
+            if near_bottom(&self.transcript_scroll) {
+                self.transcript_scroll.scroll_to_bottom();
+            }
+            self.last_transcript = state.transcript.clone();
         }
 
         let shortcuts = [
             ("Record", "HOTKEY", "Start / stop recording"),
             ("Ask AI", "SCREEN_ASSIST_HOTKEY", "Ask about your screen or audio"),
+            ("Improve", "IMPROVE_SOLUTION_HOTKEY", "Improve the previous solution"),
             ("Screenshot", "SCREENSHOT_HOTKEY", "Screenshot"),
             ("Full screenshot", "FULL_SCREENSHOT_HOTKEY", "Full screenshot"),
             ("Show/hide", "OVERLAY_TOGGLE_HOTKEY", "Show / hide overlay"),
@@ -249,7 +281,7 @@ impl Render for OverlayView {
                     .child(label),
             )
             .child(
-                div().flex().flex_1().justify_end().items_center().gap(px(4.)).children(shortcuts.iter().filter_map(|(name, key, _)| {
+                div().flex().flex_1().min_w_0().flex_wrap().justify_end().items_center().gap(px(4.)).children(shortcuts.iter().filter_map(|(name, key, _)| {
                     let value = state.setting(key);
                     (!value.is_empty()).then(|| {
                         div()
@@ -277,11 +309,12 @@ impl Render for OverlayView {
                 })),
             );
 
-        let reply_el = (!reply.is_empty()).then(|| {
+        let has_reply = !reply.is_empty();
+        let reply_el = has_reply.then(|| {
             div()
                 .id("overlay-text")
-                .flex_shrink(1.)
-                .min_h(px(0.))
+                .flex_none()
+                .max_h(reply_max)
                 .overflow_y_scroll()
                 .track_scroll(&self.reply_scroll)
                 .px(px(18.))
@@ -290,7 +323,7 @@ impl Render for OverlayView {
                 .child(markdown::render(&reply, opacity))
         });
 
-        let improve = (has_code && !stealth).then(|| {
+        let improve = has_improve.then(|| {
             div()
                 .id("overlay-improve-solution")
                 .flex_none()
@@ -325,7 +358,7 @@ impl Render for OverlayView {
                         .min_w_0()
                         .text_size(px(16.))
                         .text_color(t::o_ink())
-                        .child(Input::new(&self.composer).appearance(false).px(px(0.)).ml(px(-1.)).mt(px(-2.)).text_size(px(16.))),
+                        .child(Input::new(&self.composer).appearance(false).px(px(0.)).py(px(0.)).ml(px(-1.)).mt(px(-2.)).text_size(px(16.)).line_height(px(24.)).h(px(32.))),
                 )
                 .when(state.chat_active, |d| {
                     d.child(
@@ -523,6 +556,7 @@ impl Render for OverlayView {
                 .flex_none()
                 .max_h(px(160.))
                 .overflow_y_scroll()
+                .track_scroll(&self.transcript_scroll)
                 .border_t_1()
                 .border_color(t::o_line())
                 .px(px(18.))
@@ -534,7 +568,34 @@ impl Render for OverlayView {
                 .child(text)
         });
 
+        let entity = cx.entity();
+        let backdrop = self.backdrop;
+        let measured = entity.clone();
         let card = div()
+            // Measured by its children: the card itself is cut at the overlay's maximum height.
+            .on_children_prepainted(move |bounds, window, cx| {
+                let heights: Vec<f32> = bounds.iter().map(|b| f32::from(b.size.height)).collect();
+                // Header, then the reply if there is one; plus the card's 1 px borders.
+                let shown = if has_reply { heights[1] } else { 0. };
+                let others = heights.iter().sum::<f32>() - shown + 2.;
+                let (content, relayout) = measured.update(cx, |this, _| {
+                    let hidden = if has_reply { f32::from(this.reply_scroll.max_offset().y) } else { 0. };
+                    let relayout = (others - this.others_height).abs() > 0.5;
+                    this.others_height = others;
+                    this.improve_measured = has_improve;
+                    this.content_height = others + shown + hidden + 20.;
+                    (this.content_height, relayout)
+                });
+                if !backdrop {
+                    // A notification is dropped while drawing, so redraw afterwards.
+                    window.defer(cx, move |window, _| {
+                        if relayout {
+                            window.refresh();
+                        }
+                        crate::windows::fit_overlay(window, content);
+                    });
+                }
+            })
             .id("card")
             .flex()
             .flex_col()
@@ -567,7 +628,6 @@ impl Render for OverlayView {
             .children(more)
             .children(transcript);
 
-        let entity = cx.entity();
         div()
             .size_full()
             .when(self.backdrop, |d| d.bg(t::o_backdrop()))
@@ -579,15 +639,14 @@ impl Render for OverlayView {
                     .py(px(10.))
                     .flex()
                     .flex_col()
-                    .on_children_prepainted(move |bounds, _window, cx| {
-                        if let Some(b) = bounds.first() {
-                            let h = f32::from(b.size.height) + 20.;
-                            entity.update(cx, |this, _| this.content_height = h);
-                        }
-                    })
                     .child(card),
             )
     }
+}
+
+/// Within 32 px of the end, as overlay.js measures it.
+fn near_bottom(scroll: &ScrollHandle) -> bool {
+    f32::from(scroll.max_offset().y + scroll.offset().y) < 32.
 }
 
 /// Window-level mouse listeners for the handle drag. Element listeners only fire while the

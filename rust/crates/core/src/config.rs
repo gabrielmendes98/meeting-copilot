@@ -68,7 +68,27 @@ pub struct AgentConfig {
     pub provider: AgentProviderKind,
     pub api_key: String,
     pub model: String,
+    /// Paid processing tier of "GPT-6.2 Sol · Fast" and "· Ultrafast".
+    pub service_tier: Option<ServiceTier>,
     pub base_url: String,
+}
+
+/// `serviceTier`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ServiceTier {
+    /// `priority` on Chat Completions.
+    Priority,
+    /// `ultrafast` on Responses.
+    Ultrafast,
+}
+
+impl ServiceTier {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Priority => "priority",
+            Self::Ultrafast => "ultrafast",
+        }
+    }
 }
 
 impl fmt::Debug for AgentConfig {
@@ -84,6 +104,7 @@ impl fmt::Debug for AgentConfig {
                 },
             )
             .field("model", &self.model)
+            .field("service_tier", &self.service_tier)
             .field("base_url", &self.base_url)
             .finish()
     }
@@ -107,10 +128,17 @@ pub fn read_agent_config(env: &Env) -> Result<AgentConfig, String> {
             ));
         }
     };
+    let model = model.unwrap_or(default_model);
+    let service_tier = match (provider, model) {
+        (AgentProviderKind::OpenAi, "gpt-6.2-sol-fast") => Some(ServiceTier::Priority),
+        (AgentProviderKind::OpenAi, "gpt-6.2-sol-ultrafast") => Some(ServiceTier::Ultrafast),
+        _ => None,
+    };
     Ok(AgentConfig {
         provider,
         api_key,
-        model: model.unwrap_or(default_model).to_string(),
+        model: if service_tier.is_some() { "gpt-6.2-sol" } else { model }.to_string(),
+        service_tier,
         base_url: openai_base_url(env),
     })
 }
