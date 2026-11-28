@@ -56,7 +56,7 @@ def main():
     auto, data = os.path.join(work, "auto"), os.path.join(work, "data")
     os.makedirs(auto)
     os.makedirs(data)
-    names = ["HOTKEY", "SCREENSHOT_HOTKEY", "FULL_SCREENSHOT_HOTKEY", "STEALTH_HOTKEY", "SCREEN_ASSIST_HOTKEY", "CLEAR_CHAT_HOTKEY", "SETTINGS_HOTKEY"]
+    names = ["HOTKEY", "SCREENSHOT_HOTKEY", "FULL_SCREENSHOT_HOTKEY", "STEALTH_HOTKEY", "SCREEN_ASSIST_HOTKEY", "IMPROVE_SOLUTION_HOTKEY", "CLEAR_CHAT_HOTKEY", "SETTINGS_HOTKEY"]
     names += ["OVERLAY_%s_HOTKEY" % n for n in ("TOGGLE", "LEFT", "RIGHT", "UP", "DOWN", "SCROLL_UP", "SCROLL_DOWN", "OPACITY_DOWN", "OPACITY_UP", "RESET")]
     settings = {n: "" for n in names}
     settings["shortcutVersion"] = "2"
