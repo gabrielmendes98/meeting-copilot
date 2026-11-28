@@ -42,6 +42,7 @@ mod imp {
                 let _ = ShowWindow(h(hwnd), SW_SHOW);
             }
             let _ = SetForegroundWindow(h(hwnd));
+            let _ = windows::Win32::UI::Input::KeyboardAndMouse::SetActiveWindow(h(hwnd));
         }
     }
 

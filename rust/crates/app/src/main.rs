@@ -43,7 +43,7 @@ fn main() {
     let shot = shots::parse_args();
     // `app.requestSingleInstanceLock()` + `second-instance` (`src/main.ts:1011`).
     let instance = if shot.is_none() {
-        match copilot_platform::single_instance::acquire("MeetingCopilot") {
+        match copilot_platform::single_instance::acquire(&instance_name(std::env::var_os("COPILOT_DATA_DIR").as_deref())) {
             Ok(instance) => Some(instance),
             Err(running) => {
                 let _ = running.signal();
@@ -61,6 +61,20 @@ fn main() {
             None => run_app(instance, cx),
         }
     });
+}
+
+/// One instance per data folder: an isolated test run never takes over, or hands its
+/// launch to, the user's own running app.
+fn instance_name(data_dir: Option<&std::ffi::OsStr>) -> String {
+    use std::hash::{Hash, Hasher};
+    match data_dir {
+        None => "MeetingCopilot".into(),
+        Some(dir) => {
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            dir.to_string_lossy().to_lowercase().hash(&mut hasher);
+            format!("MeetingCopilot-{:016x}", hasher.finish())
+        }
+    }
 }
 
 fn initial_state() -> model::AppState {
@@ -101,6 +115,7 @@ fn run_app(instance: Option<copilot_platform::single_instance::Instance>, cx: &m
     windows::on_store_event(&StoreEvent::ResetOverlay, cx);
     windows::open_workspace(cx);
     windows::start_overlay_autosize(cx);
+    windows::intercept_keys(cx);
     tray::create(cx);
 
     // Hotkeys live on the main thread, which pumps their Win32 messages.
@@ -232,4 +247,20 @@ fn view_window_update(view: &Entity<ui::workspace::WorkspaceView>, cx: &mut App)
         return Some(());
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::instance_name;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn a_test_data_folder_gets_its_own_instance() {
+        assert_eq!(instance_name(None), "MeetingCopilot");
+        let a = instance_name(Some(OsStr::new("C:/Temp/a")));
+        assert_ne!(a, instance_name(None));
+        assert_ne!(a, instance_name(Some(OsStr::new("C:/Temp/b"))));
+        // Windows paths ignore case.
+        assert_eq!(a, instance_name(Some(OsStr::new("c:/temp/A"))));
+    }
 }

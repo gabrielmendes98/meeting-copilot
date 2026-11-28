@@ -5,7 +5,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::controller::{Action, Store, StoreEvent};
+use crate::controller::{Action, AskTarget, Store, StoreEvent};
 use crate::model::Status;
 use crate::theme as t;
 use crate::ui::{kit, markdown};
@@ -17,8 +17,8 @@ pub struct OverlayView {
     more_open: bool,
     mode_menu_open: bool,
     focus: FocusHandle,
-    /// Cursor and window position when a handle drag started, and the overlay HWND.
-    drag: Option<((i32, i32), (i32, i32), isize)>,
+    /// Where in the window the handle was grabbed, while it is being dragged.
+    drag: Option<Point<Pixels>>,
     /// Height of the card plus its margins, measured at the last paint.
     pub content_height: f32,
     pub reply_scroll: ScrollHandle,
@@ -43,7 +43,7 @@ impl OverlayView {
                 }
                 StoreEvent::NewChat => this.clear_composer(window, cx),
                 StoreEvent::FocusComposer => this.focus_composer(window, cx),
-                StoreEvent::AskShortcut => {
+                StoreEvent::AskShortcut(AskTarget::Overlay) => {
                     let input = this.composer.clone();
                     this.submit(input, window, cx);
                 }
@@ -228,12 +228,7 @@ impl Render for OverlayView {
                     .when(!stealth, |d| {
                         d.on_mouse_down(
                             MouseButton::Left,
-                            cx.listener(|this, _: &MouseDownEvent, _, cx| {
-                                if let Some(hwnd) = cx.try_global::<crate::windows::AppWindows>().and_then(|w| w.overlay.as_ref().map(|o| o.2)) {
-                                    let (x, y, _, _) = crate::win::client_rect(hwnd);
-                                    this.drag = Some((crate::win::cursor_position(), (x, y), hwnd));
-                                }
-                            }),
+                            cx.listener(|this, event: &MouseDownEvent, _, _| this.drag = Some(event.position)),
                         )
                     })
                     .child("⠿"),
@@ -577,28 +572,7 @@ impl Render for OverlayView {
             .size_full()
             .when(self.backdrop, |d| d.bg(t::o_backdrop()))
             .track_focus(&self.focus)
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, _| {
-                let Some(((cx0, cy0), (wx, wy), hwnd)) = this.drag else { return };
-                if event.pressed_button != Some(MouseButton::Left) {
-                    this.drag = None;
-                    return;
-                }
-                let (cx1, cy1) = crate::win::cursor_position();
-                crate::win::move_client(hwnd, wx + cx1 - cx0, wy + cy1 - cy0);
-            }))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, _| this.drag = None))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, _| this.drag = None))
-            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                // `Escape` in overlay.js dismisses the panel.
-                if event.keystroke.key == "escape" && !event.keystroke.modifiers.modified() {
-                    this.act(Action::DismissOverlay, cx);
-                    cx.stop_propagation();
-                    return;
-                }
-                if crate::shortcuts::handle_local(&this.store, &event.keystroke, cx) {
-                    cx.stop_propagation();
-                }
-            }))
+            .child(drag_listeners(entity.clone()))
             .child(
                 div()
                     .px(px(14.))
@@ -613,5 +587,64 @@ impl Render for OverlayView {
                     })
                     .child(card),
             )
+    }
+}
+
+/// Window-level mouse listeners for the handle drag. Element listeners only fire while the
+/// cursor is over the element, and a quick drag takes it outside before the window follows.
+fn drag_listeners(view: Entity<OverlayView>) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |_, _, window, _| {
+            let moved = view.clone();
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture {
+                    return;
+                }
+                let Some(grab) = moved.read(cx).drag else { return };
+                if event.pressed_button != Some(MouseButton::Left) {
+                    moved.update(cx, |this, _| this.drag = None);
+                    return;
+                }
+                let Some(hwnd) = crate::win::hwnd_of(window) else { return };
+                let (x, y, _, _) = crate::win::client_rect(hwnd);
+                let (nx, ny) = dragged_origin((x, y), grab, event.position, window.scale_factor());
+                if (nx, ny) != (x, y) {
+                    crate::win::move_client(hwnd, nx, ny);
+                }
+            });
+            let released = view.clone();
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                if phase == DispatchPhase::Capture && event.button == MouseButton::Left && released.read(cx).drag.is_some() {
+                    released.update(cx, |this, _| this.drag = None);
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_0()
+}
+
+/// The client origin (physical pixels) that puts the grabbed point back under the cursor.
+/// `grab` and `position` are window coordinates in logical pixels.
+fn dragged_origin(origin: (i32, i32), grab: Point<Pixels>, position: Point<Pixels>, scale: f32) -> (i32, i32) {
+    let moved = |from: Pixels, to: Pixels| (f32::from(to - from) * scale).round() as i32;
+    (origin.0 + moved(grab.x, position.x), origin.1 + moved(grab.y, position.y))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dragged_origin;
+    use gpui_kit::{point, px};
+
+    #[test]
+    fn a_drag_follows_the_cursor_in_physical_pixels() {
+        let grab = point(px(34.), px(28.));
+        assert_eq!(dragged_origin((540, 32), grab, grab, 1.0), (540, 32));
+        assert_eq!(dragged_origin((540, 32), grab, point(px(44.), px(33.)), 1.0), (550, 37));
+        // Outside the window, up and left.
+        assert_eq!(dragged_origin((540, 32), grab, point(px(-46.), px(-32.)), 1.0), (460, -28));
+        // A 125% display: 80 logical pixels are 100 physical ones.
+        assert_eq!(dragged_origin((540, 32), grab, point(px(114.), px(68.)), 1.25), (640, 82));
     }
 }

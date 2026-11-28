@@ -69,7 +69,13 @@ docs/            ARCHITECTURE.md, PARITY.md, spec/ (evidence spec with file:line
 cargo test --workspace
 ```
 
-End-to-end checks (need the mock running) live outside the repo's product code in `../cook/tools/`: `flows.py` drives every flow through a test-only automation hook (`COPILOT_AUTOMATION`, `COPILOT_DATA_DIR`), and `e2e.py` uses real hotkeys and loopback audio.
+Overlay checks (Esc, handle drag, Ctrl+Enter, context errors) run on a hidden Windows desktop, so nothing appears on screen. They start their own mock and need Python and a build:
+
+```powershell
+python e2e/hidden_desktop.py target/debug/meeting-copilot.exe target/debug/copilot-mock.exe $env:TEMP/copilot-e2e
+```
+
+Other end-to-end checks (need the mock running) live outside the repo's product code in `../cook/tools/`: `flows.py` drives every flow through a test-only automation hook (`COPILOT_AUTOMATION`, `COPILOT_DATA_DIR`), and `e2e.py` uses real hotkeys and loopback audio.
 
 ## Data
 

@@ -1,0 +1,359 @@
+"""Runs the app on a hidden Windows desktop and drives it with posted window messages.
+
+Nothing appears on the screen, and the real mouse and keyboard are never touched. The
+clipboard is written only if the unreadable-document check fails. Shortcuts are blank in
+the test settings, except one unused combination that stealth needs.
+Limits: a hidden desktop has no foreground window and no screen capture, and posted messages
+go straight to the window, so this does not prove which window real input would reach.
+usage: python hidden_desktop.py <app.exe> <mock.exe> <workdir> [--baseline]
+"""
+import base64, ctypes, ctypes.wintypes as wt, json, os, shutil, subprocess, sys, threading, time
+
+app, mock, work = (os.path.abspath(p) for p in sys.argv[1:4])
+PORT = 8799
+user32, kernel32 = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("kernel32", use_last_error=True)
+user32.CreateDesktopW.restype = wt.HANDLE
+user32.CreateDesktopW.argtypes = [wt.LPCWSTR, wt.LPCWSTR, ctypes.c_void_p, wt.DWORD, wt.DWORD, ctypes.c_void_p]
+user32.SetThreadDesktop.argtypes = [wt.HANDLE]
+user32.CloseDesktop.argtypes = [wt.HANDLE]
+user32.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+user32.GetWindowLongW.argtypes = [wt.HWND, ctypes.c_int]
+user32.IsWindowVisible.argtypes = [wt.HWND]
+user32.SetActiveWindow.argtypes = [wt.HWND]
+user32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+ENUM = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+user32.EnumDesktopWindows.argtypes = [wt.HANDLE, ENUM, wt.LPARAM]
+
+
+class STARTUPINFOW(ctypes.Structure):
+    _fields_ = [("cb", wt.DWORD), ("lpReserved", wt.LPWSTR), ("lpDesktop", wt.LPWSTR), ("lpTitle", wt.LPWSTR),
+                ("dwX", wt.DWORD), ("dwY", wt.DWORD), ("dwXSize", wt.DWORD), ("dwYSize", wt.DWORD),
+                ("dwXCountChars", wt.DWORD), ("dwYCountChars", wt.DWORD), ("dwFillAttribute", wt.DWORD),
+                ("dwFlags", wt.DWORD), ("wShowWindow", wt.WORD), ("cbReserved2", wt.WORD),
+                ("lpReserved2", ctypes.c_void_p), ("hStdInput", wt.HANDLE), ("hStdOutput", wt.HANDLE), ("hStdError", wt.HANDLE)]
+
+
+class PROCESS_INFORMATION(ctypes.Structure):
+    _fields_ = [("hProcess", wt.HANDLE), ("hThread", wt.HANDLE), ("dwProcessId", wt.DWORD), ("dwThreadId", wt.DWORD)]
+
+
+class GUITHREADINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wt.DWORD), ("flags", wt.DWORD), ("hwndActive", wt.HWND), ("hwndFocus", wt.HWND), ("hwndCapture", wt.HWND),
+                ("hwndMenuOwner", wt.HWND), ("hwndMoveSize", wt.HWND), ("hwndCaret", wt.HWND), ("rcCaret", wt.RECT)]
+
+
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append(bool(ok))
+    print(("PASS " if ok else "FAIL ") + name + (f"  [{detail}]" if not ok else ""), flush=True)
+
+
+def main():
+    baseline = "--baseline" in sys.argv
+    shutil.rmtree(work, ignore_errors=True)
+    auto, data = os.path.join(work, "auto"), os.path.join(work, "data")
+    os.makedirs(auto)
+    os.makedirs(data)
+    names = ["HOTKEY", "SCREENSHOT_HOTKEY", "FULL_SCREENSHOT_HOTKEY", "STEALTH_HOTKEY", "SCREEN_ASSIST_HOTKEY", "CLEAR_CHAT_HOTKEY", "SETTINGS_HOTKEY"]
+    names += ["OVERLAY_%s_HOTKEY" % n for n in ("TOGGLE", "LEFT", "RIGHT", "UP", "DOWN", "SCROLL_UP", "SCROLL_DOWN", "OPACITY_DOWN", "OPACITY_UP", "RESET")]
+    settings = {n: "" for n in names}
+    settings["shortcutVersion"] = "2"
+    settings["STEALTH_HOTKEY"] = "Ctrl+Alt+Shift+F24"
+    json.dump(settings, open(os.path.join(data, "settings.json"), "w"))
+
+    desktop = user32.CreateDesktopW("copilot-hidden-test", None, None, 0, 0x10000000, None)
+    if not desktop or not user32.SetThreadDesktop(desktop):
+        sys.exit(f"cannot create the hidden desktop: {ctypes.get_last_error()}")
+    mock_proc = subprocess.Popen([mock], env=dict(os.environ, HOST="127.0.0.1", PORT=str(PORT), MOCK_DELAY_MS="5"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    env = dict(os.environ, COPILOT_AUTOMATION=auto, COPILOT_DATA_DIR=data, AGENT_PROVIDER="openai", AGENT_API_KEY="mock",
+               STT_PROVIDER="openai", STT_PROVIDER_API_KEY="mock", COPILOT_OPENAI_BASE_URL=f"http://127.0.0.1:{PORT}/v1", COPILOT_GROQ_BASE_URL=f"http://127.0.0.1:{PORT}/openai/v1")
+    block = ctypes.create_unicode_buffer("\0".join(f"{k}={v}" for k, v in sorted(env.items(), key=lambda kv: kv[0].upper())) + "\0\0")
+    si = STARTUPINFOW()
+    si.cb = ctypes.sizeof(si)
+    si.lpDesktop = "copilot-hidden-test"
+    pi = PROCESS_INFORMATION()
+    if not kernel32.CreateProcessW(app, None, None, None, False, 0x400 | 0x08000000, block, work, ctypes.byref(si), ctypes.byref(pi)):
+        mock_proc.kill()
+        sys.exit(f"cannot start the app: {ctypes.get_last_error()}")
+    pid = pi.dwProcessId
+
+    def cmd(line):
+        with open(os.path.join(auto, "commands.txt"), "a", encoding="utf8") as f:
+            f.write(line + chr(10))
+
+    def state():
+        for _ in range(30):
+            try:
+                return json.load(open(os.path.join(auto, "state.json"), encoding="utf8"))
+            except Exception:
+                time.sleep(0.1)
+        return {}
+
+    def wait(pred, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end:
+            s = state()
+            try:
+                if pred(s):
+                    return s
+            except Exception:
+                pass
+            time.sleep(0.1)
+        return state()
+
+    def windows():
+        found = []
+
+        @ENUM
+        def cb(h, _):
+            p = wt.DWORD()
+            user32.GetWindowThreadProcessId(h, ctypes.byref(p))
+            if p.value == pid and user32.IsWindowVisible(h):
+                found.append((h, bool(user32.GetWindowLongW(h, -20) & 0x8)))
+            return True
+        user32.EnumDesktopWindows(desktop, cb, 0)
+        return found
+
+    def overlay():
+        return next((h for h, top in windows() if top), None)
+
+    def workspace():
+        return next((h for h, top in windows() if not top), None)
+
+    def lp(x, y):
+        return (int(y) & 0xFFFF) << 16 | (int(x) & 0xFFFF)
+
+    def post(h, msg, wparam, lparam, pause):
+        user32.PostMessageW(h, msg, wparam, lparam)
+        time.sleep(pause)
+
+    def click(h, x, y):
+        post(h, 0x0200, 0, lp(x, y), 0.1)
+        post(h, 0x0201, 1, lp(x, y), 0.05)
+        post(h, 0x0202, 0, lp(x, y), 0.3)
+
+    def key(h, vk):
+        post(h, 0x0100, vk, 1, 0.05)
+        post(h, 0x0101, vk, 0xC0000001, 0.5)
+
+    def type_text(h, text):
+        for c in text:
+            post(h, 0x0102, ord(c), 1, 0.02)
+        time.sleep(0.3)
+
+    def focus_of(h):
+        g = GUITHREADINFO()
+        g.cbSize = ctypes.sizeof(g)
+        user32.GetGUIThreadInfo(user32.GetWindowThreadProcessId(h, None), ctypes.byref(g))
+        return g.hwndFocus
+
+    def activate(h):
+        """What a real click does to the window: make it its thread's active window."""
+        tid, me = user32.GetWindowThreadProcessId(h, None), kernel32.GetCurrentThreadId()
+        user32.AttachThreadInput(me, tid, True)
+        user32.SetActiveWindow(h)
+        time.sleep(0.2)
+        user32.AttachThreadInput(me, tid, False)
+
+    def settled():
+        """The overlay rect once it has stopped resizing."""
+        last, same = None, 0
+        for _ in range(60):
+            r = state()["overlayRect"]
+            same = same + 1 if r == last else 0
+            if same >= 6:
+                break
+            last = r
+            time.sleep(0.1)
+        return last
+
+    def show():
+        if not state()["overlayShown"]:
+            cmd("toggle-overlay")
+        wait(lambda s: s["overlayShown"])
+        time.sleep(0.3)
+        return overlay(), settled()
+
+    def hide():
+        if state()["overlayShown"]:
+            cmd("toggle-overlay")
+            wait(lambda s: not s["overlayShown"])
+
+    def esc_hides(label, h):
+        key(h, 0x1B)
+        s = wait(lambda s: not s["overlayShown"], 3)
+        check(f"Esc hides the overlay {label}", not s["overlayShown"], (s["overlayRect"], s["overlayShown"]))
+
+    def conversation_after(n):
+        wait(lambda s: not s["busy"] and len(s["conversation"]) > n, 10)
+        time.sleep(0.5)
+        wait(lambda s: not s["busy"], 10)
+        return [t["q"] for t in state()["conversation"][n:]]
+
+    def new_chat():
+        cmd("newchat")
+        wait(lambda s: not s["conversation"])
+
+    try:
+        s = wait(lambda s: s.get("overlayRect"), 20)
+        check("app runs on the hidden desktop", bool(s.get("overlayRect")) and len(windows()) >= 1, (s, windows()))
+
+        # ---- Esc
+        h, r = show()
+        esc_hides("with nothing focused in it", h)
+        for label, spots in (("after clicking the composer", [(200, 75)]), ("after clicking the header", [(300, 28)]),
+                             ("after clicking a gap in the toolbar", [(180, 133)]), ("after clicking the mode list twice", [(590, 133), (590, 133)])):
+            h, r = show()
+            for x, y in spots:
+                click(h, x, y)
+                settled()
+            esc_hides(label, h)
+        h, r = show()
+        click(h, 590, 133)
+        opened = settled()
+        check("the mode list opens", opened[3] > r[3] + 20, (r, opened))
+        esc_hides("with the mode list open", h)
+        h, r = show()
+        click(h, 590, 133)
+        closed = settled()
+        check("the mode list closes", closed[3] < opened[3] - 20, (opened, closed))
+        click(h, 200, 75)
+        type_text(h, "typed question")
+        key(h, 0x0D)
+        asked = conversation_after(0)
+        check("typing in the composer and Enter asks it", asked == ["typed question"], asked)
+        esc_hides("after an answer", h)
+        new_chat()
+
+        # ---- keyboard focus of the window itself
+        h, r = show()
+        w = workspace()
+        activate(w)
+        check("activating the workspace gives it the keyboard", focus_of(w) == w, (w, focus_of(w)))
+        activate(h)
+        check("activating the overlay gives it the keyboard", focus_of(h) == h, (h, focus_of(h)))
+        cmd("stealth")
+        wait(lambda s: s["stealth"])
+        time.sleep(0.6)
+        on = user32.GetWindowLongW(h, -20)
+        cmd("stealth")
+        wait(lambda s: not s["stealth"])
+        time.sleep(0.8)
+        off = user32.GetWindowLongW(h, -20)
+        check("stealth off lets a click focus the overlay again", on & 0x08000000 and not off & 0x08000000, (hex(on), hex(off)))
+
+        # ---- handle drag
+        hx, hy = 34, 28
+
+        def drag(steps, dx, dy):
+            """Client coordinates move with the window, so each step is relative to its new place."""
+            post(h, 0x0200, 0, lp(hx, hy), 0.1)
+            post(h, 0x0201, 1, lp(hx, hy), 0.15)
+            for _ in range(steps):
+                post(h, 0x0200, 1, lp(hx + dx, hy + dy), 0.12)
+            post(h, 0x0202, 0, lp(hx, hy), 0.5)
+
+        h, r = show()
+        drag(10, 10, 5)
+        r2 = state()["overlayRect"]
+        check("dragging the handle moves the overlay with the cursor", (r2[0] - r[0], r2[1] - r[1]) == (100, 50), (r, r2))
+        post(h, 0x0200, 0, lp(hx + 60, hy + 40), 0.3)
+        check("the overlay stops following after release", state()["overlayRect"] == r2, (r2, state()["overlayRect"]))
+        # A fast drag puts the cursor outside the window before it can follow.
+        drag(1, -80, -60)
+        r3 = state()["overlayRect"]
+        check("a fast drag that leaves the window still follows", (r3[0] - r2[0], r3[1] - r2[1]) == (-80, -60), (r2, r3))
+        drag(1, -20, -10)
+        r4 = state()["overlayRect"]
+        check("dragging again works", (r4[0] - r3[0], r4[1] - r3[1]) == (-20, -10), (r3, r4))
+        post(h, 0x0200, 0, lp(400, 75), 0.1)
+        post(h, 0x0201, 1, lp(400, 75), 0.1)
+        post(h, 0x0200, 1, lp(450, 90), 0.2)
+        post(h, 0x0202, 0, lp(450, 90), 0.3)
+        check("dragging elsewhere does not move it", state()["overlayRect"] == r4, (r4, state()["overlayRect"]))
+        cmd("reset-overlay")
+        settled()
+
+        # ---- Ctrl+Enter
+        # No question, no screen, no session: the overlay appears and takes the keyboard.
+        hide()
+        activate(workspace())
+        if not baseline:
+            cmd("ask-shortcut")
+            wait(lambda s: s["overlayShown"], 4)
+            time.sleep(0.6)
+            h = overlay()
+            check("Ctrl+Enter from elsewhere shows the overlay", bool(h), windows())
+            check("... and gives it the keyboard", h and focus_of(h) == h, (h, focus_of(workspace())))
+            if h:
+                type_text(h, "typed at once")
+                key(h, 0x0D)
+                asked = conversation_after(0)
+                check("... so a question can be typed at once", asked == ["typed at once"], asked)
+                esc_hides("after Ctrl+Enter opened it", h)
+            new_chat()
+
+            # Only the target window's question is sent.
+            h, r = show()
+            for target in ("workspace", "overlay"):
+                click(h, 200, 75)
+                type_text(h, "from the overlay")
+                cmd("type-workspace from the workspace")
+                time.sleep(0.4)
+                n = len(state()["conversation"])
+                cmd(f"ask-in {target}")
+                asked = conversation_after(n)
+                check(f"Ctrl+Enter in the {target} sends only that window's question", asked == [f"from the {target}"], (asked, state()["overlayText"]))
+                new_chat()
+                time.sleep(0.4)
+                h, r = show()
+            # From another page the workspace goes back to Meeting first (`showPage("meeting")`).
+            cmd("page settings")
+            wait(lambda s: s["page"] == "Settings")
+            cmd("type-workspace from settings")
+            time.sleep(0.4)
+            cmd("ask-in workspace")
+            asked = conversation_after(0)
+            s = state()
+            check("Ctrl+Enter on another page returns to Meeting and asks", s["page"] == "Meeting" and asked == ["from settings"], (s["page"], asked))
+            new_chat()
+
+        # ---- normal use still works
+        cmd("chat Does chat still work?")
+        check("chat still answers", conversation_after(0) == ["Does chat still work?"], state().get("overlayText"))
+
+        # ---- a screenshot question with an unreadable context document. Screen capture does
+        # not work on a hidden desktop, so the picture comes from a file.
+        if not baseline:
+            broken = [{"id": "broken", "name": "broken.txt", "path": os.path.join(data, "missing.txt"), "size": 1, "addedAt": "2026-01-01T00:00:00.000Z"}]
+            json.dump(broken, open(os.path.join(data, "context-files.json"), "w"))
+            # The built-in modes use no documents; a custom one can.
+            cmd("save-mode With documents|Use my documents.")
+            s = wait(lambda s: s["selectedMode"] != "general", 4)
+            check("a mode that uses documents is active", s["selectedMode"] != "general", s["selectedMode"])
+            n = len(state()["conversation"])
+            png = os.path.join(work, "shot.png")
+            open(png, "wb").write(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="))
+            cmd(f"screenshot-file {png}")
+            time.sleep(0.5)
+            s = wait(lambda s: not s["busy"] and s["status"] == "Error", 12)
+            expected = 'Could not read context document "broken.txt". Remove it and import it again.'
+            check("a screenshot question reports an unreadable context document", s["status"] == "Error" and s["overlayText"] == expected, (s["status"], s["overlayText"]))
+            check("... asks nothing, and the app is usable afterwards", len(s["conversation"]) == n and not s["busy"], (s["conversation"], s["busy"]))
+            check("... and the overlay is back on screen", s["overlayShown"], s["overlayShown"])
+        cmd("quit")
+    finally:
+        time.sleep(1.5)
+        kernel32.TerminateProcess(pi.hProcess, 0)
+        mock_proc.kill()
+        user32.CloseDesktop(desktop)
+    print(f"{sum(results)}/{len(results)} checks passed", flush=True)
+
+
+# SetThreadDesktop needs a thread that owns no windows.
+t = threading.Thread(target=main)
+t.start()
+t.join()
+sys.exit(0 if results and all(results) else 1)

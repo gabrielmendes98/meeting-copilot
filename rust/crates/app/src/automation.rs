@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gpui_kit::*;
 
-use crate::controller::{Action, Store};
+use crate::controller::{Action, AskTarget, Store, StoreEvent};
 use crate::model::Page;
 use crate::windows::AppWindows;
 
@@ -49,6 +49,24 @@ fn run(line: &str, store: &Entity<Store>, cx: &mut App) {
         "stealth" => Action::ToggleStealth,
         "protect" => Action::ToggleScreenShareProtection,
         "toggle-overlay" => Action::ToggleOverlay,
+        "ask-shortcut" => Action::AskShortcut,
+        "screenshot-file" => {
+            if let Ok(png) = std::fs::read(&arg) {
+                store.update(cx, |s, cx| s.ask_about_png(png, cx));
+            }
+            return;
+        }
+        "ask-in" => {
+            let target = if arg == "overlay" { AskTarget::Overlay } else { AskTarget::Workspace };
+            store.update(cx, |_, cx| cx.emit(StoreEvent::AskShortcut(target)));
+            return;
+        }
+        "type-workspace" => {
+            if let Some((handle, view, _)) = cx.global::<AppWindows>().workspace.clone() {
+                let _ = handle.update(cx, |_, window, cx| view.update(cx, |v, cx| v.set_question(arg, window, cx)));
+            }
+            return;
+        }
         "move" => {
             let (x, y) = arg.split_once(',').unwrap_or(("0", "0"));
             Action::MoveOverlay(x.parse().unwrap_or(0), y.parse().unwrap_or(0))

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gpui_kit::*;
 
-use crate::controller::{Store, StoreEvent};
+use crate::controller::{Action, Store, StoreEvent};
 use crate::ui::overlay::OverlayView;
 use crate::ui::workspace::WorkspaceView;
 use crate::win;
@@ -156,6 +156,14 @@ pub fn on_store_event(event: &StoreEvent, cx: &mut App) {
     match event {
         StoreEvent::OverlayVisibility(true) => show_overlay(cx),
         StoreEvent::OverlayVisibility(false) => hide_overlay(cx),
+        // `overlay.focus()`: the keyboard goes to the composer, not to the app in front.
+        StoreEvent::FocusComposer => {
+            if let Some((_, _, hwnd)) = cx.try_global::<AppWindows>().and_then(|w| w.overlay.clone()) {
+                if !copilot_platform::window::focus(hwnd) {
+                    win::show_and_focus(hwnd);
+                }
+            }
+        }
         StoreEvent::MoveOverlay(dx, dy) => {
             if let Some((_, _, hwnd)) = cx.try_global::<AppWindows>().and_then(|w| w.overlay.clone()) {
                 let (x, y, w, h) = win::client_rect(hwnd);
@@ -196,6 +204,27 @@ pub fn on_store_event(event: &StoreEvent, cx: &mut App) {
         StoreEvent::Quit => cx.quit(),
         _ => {}
     }
+}
+
+/// Esc and the in-window shortcuts. Like `before-input-event` (`attachLocalShortcuts`) and
+/// the `keydown` listener on `window` in overlay.js, this runs whichever element has the
+/// focus, and before text fields use the key themselves.
+pub fn intercept_keys(cx: &mut App) {
+    cx.intercept_keystrokes(|event, window, cx| {
+        let Some(windows) = cx.try_global::<AppWindows>() else { return };
+        let is = |handle: &AnyWindowHandle| handle.window_id() == window.window_handle().window_id();
+        let in_overlay = windows.overlay.as_ref().is_some_and(|o| is(&o.0));
+        let in_workspace = windows.workspace.as_ref().is_some_and(|w| is(&w.0));
+        let store = windows.store.clone();
+        let key = &event.keystroke;
+        if in_overlay && key.key == "escape" && !key.modifiers.modified() {
+            Store::dispatch(&store, Action::DismissOverlay, cx);
+            cx.stop_propagation();
+        } else if (in_overlay || in_workspace) && crate::shortcuts::handle_local(&store, key, cx) {
+            cx.stop_propagation();
+        }
+    })
+    .detach();
 }
 
 pub fn open_workspace(cx: &mut App) {

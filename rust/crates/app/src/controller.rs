@@ -79,12 +79,30 @@ pub enum Action {
     Quit,
 }
 
+/// The window whose question Ctrl+Enter sends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AskTarget {
+    Overlay,
+    Workspace,
+}
+
+/// The first two branches of `askShortcut`: a visible, focused window asks for itself,
+/// unless stealth is on.
+fn ask_target(overlay_in_front: bool, workspace_in_front: bool, stealth: bool) -> Option<AskTarget> {
+    match (stealth, overlay_in_front, workspace_in_front) {
+        (true, _, _) => None,
+        (_, true, _) => Some(AskTarget::Overlay),
+        (_, _, true) => Some(AskTarget::Workspace),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Debug)]
 pub enum StoreEvent {
     ChatDone { question: String, ok: bool },
     NewChat,
     FocusComposer,
-    AskShortcut,
+    AskShortcut(AskTarget),
     ScrollOverlay(f32),
     OpenPage(Page),
     OverlayVisibility(bool),
@@ -464,10 +482,11 @@ impl Store {
         }
         let windows = cx.global::<AppWindows>();
         let foreground = win::foreground();
-        let overlay_focused = windows.overlay.as_ref().is_some_and(|o| o.2 == foreground);
-        let workspace_focused = windows.workspace.as_ref().is_some_and(|w| w.2 == foreground);
-        if (overlay_focused || workspace_focused) && !self.state.stealth {
-            cx.emit(StoreEvent::AskShortcut);
+        let in_front = |hwnd: isize| hwnd == foreground && win::visible(hwnd);
+        let overlay = windows.overlay.as_ref().is_some_and(|o| in_front(o.2));
+        let workspace = windows.workspace.as_ref().is_some_and(|w| in_front(w.2));
+        if let Some(target) = ask_target(overlay, workspace, self.state.stealth) {
+            cx.emit(StoreEvent::AskShortcut(target));
         } else if self.state.use_screen_context || self.state.session_started_at.is_some() {
             let screen = self.state.use_screen_context;
             self.run_chat(String::new(), screen, false, cx);
@@ -908,12 +927,9 @@ impl Store {
             Ok(p) => p,
             Err(e) => return self.send_state(Status::Error, e, None, cx),
         };
-        let mode = self.svc().modes.active();
-        let reference = self.svc().context.agent_context(mode.reference_ids.as_deref()).unwrap_or_default();
         let overlay_was_visible = self.state.overlay_visible;
         self.set_overlay_visible(false, cx);
         self.state.busy = true;
-        let handle = self.svc().runtime.handle().clone();
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(80)).await;
@@ -950,13 +966,29 @@ impl Store {
                     return;
                 }
             };
-            let _ = this.update(cx, |s, cx| s.send_state(Status::Thinking, "Reading the screenshot…", None, cx));
-            let mode_instructions = mode.instructions.clone();
-            let req = if full {
-                request::full_screenshot_request(&png, &reference, Some(&mode_instructions))
-            } else {
-                request::screenshot_request(&png, &reference, Some(&mode_instructions))
-            };
+            let _ = this.update(cx, |s, cx| s.answer_screenshot(png, full, provider, cx));
+        })
+        .detach();
+    }
+
+    /// The part of `runScreenshot` after the capture.
+    fn answer_screenshot(&mut self, png: Vec<u8>, full: bool, provider: Arc<copilot_ai::openai::OpenAiProvider>, cx: &mut Context<Self>) {
+        self.send_state(Status::Thinking, "Reading the screenshot…", None, cx);
+        let mode = self.svc().modes.active();
+        let reference = match self.svc().context.agent_context(mode.reference_ids.as_deref()) {
+            Ok(reference) => reference,
+            Err(e) => {
+                self.state.busy = false;
+                return self.send_state(Status::Error, e, None, cx);
+            }
+        };
+        let req = if full {
+            request::full_screenshot_request(&png, &reference, Some(&mode.instructions))
+        } else {
+            request::screenshot_request(&png, &reference, Some(&mode.instructions))
+        };
+        let handle = self.svc().runtime.handle().clone();
+        cx.spawn(async move |this, cx| {
             let (tx, rx) = async_channel::unbounded::<String>();
             let job = handle.spawn(async move { provider.answer(&req, move |full| drop(tx.try_send(full.to_string())), CancellationToken::new()).await });
             while let Ok(text) = rx.recv().await {
@@ -980,6 +1012,17 @@ impl Store {
             });
         })
         .detach();
+    }
+
+    /// Test automation only: a screenshot question about a PNG file, without capturing.
+    pub fn ask_about_png(&mut self, png: Vec<u8>, cx: &mut Context<Self>) {
+        match self.svc().provider() {
+            Ok(provider) => {
+                self.state.busy = true;
+                self.answer_screenshot(png, true, provider, cx);
+            }
+            Err(e) => self.send_state(Status::Error, e, None, cx),
+        }
     }
 
     // ---------- stealth and protection ----------
@@ -1377,3 +1420,19 @@ pub fn restore_windows_after_capture(previous: (Option<isize>, Option<isize>), c
 }
 
 pub type SharedEnv = Arc<Env>;
+
+#[cfg(test)]
+mod tests {
+    use super::{ask_target, AskTarget};
+
+    #[test]
+    fn ctrl_enter_goes_to_the_window_in_front_only() {
+        assert_eq!(ask_target(true, false, false), Some(AskTarget::Overlay));
+        assert_eq!(ask_target(false, true, false), Some(AskTarget::Workspace));
+        // Another app is in front: ask with the session or screen, or open the overlay.
+        assert_eq!(ask_target(false, false, false), None);
+        // Stealth never uses the windows.
+        assert_eq!(ask_target(true, false, true), None);
+        assert_eq!(ask_target(false, true, true), None);
+    }
+}

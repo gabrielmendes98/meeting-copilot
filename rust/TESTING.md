@@ -1,0 +1,122 @@
+# Test steps
+
+About 20 minutes. No API keys and no Docker needed. You need two PowerShell windows (Zed's terminal is fine).
+
+The answers and the transcript come from a mock server. They are scripted, so they will not match what you ask or what your video says. You are testing that the app works, not the quality of the AI.
+
+## Start
+
+**Window 1, the mock server.** Leave it open.
+
+```powershell
+cd D:\meeting-copilot\rust; $env:HOST="127.0.0.1"; cargo run -p copilot-mock
+```
+
+**Window 2, the app.** Run both lines in the same window.
+
+```powershell
+$env:COPILOT_OPENAI_BASE_URL="http://127.0.0.1:8787/v1"; $env:COPILOT_GROQ_BASE_URL="http://127.0.0.1:8787/openai/v1"; $env:AGENT_API_KEY="mock"; $env:STT_PROVIDER="openai"; $env:STT_PROVIDER_API_KEY="mock"; $env:COPILOT_DATA_DIR="$env:TEMP\meeting-copilot-test"
+```
+
+```powershell
+cd D:\meeting-copilot\rust; cargo run -p meeting-copilot
+```
+
+`COPILOT_DATA_DIR` keeps test data in a temporary folder and API keys in memory, so your real settings are not touched.
+
+## Tests
+
+### 1. Start-up
+- [ ] The workspace opens on the Meeting page.
+- [ ] The overlay shows "Could not register hotkey Alt+Ctrl+Space". This is expected: another app on this PC uses Ctrl+Alt+Space.
+
+### 2. Ask AI
+- [ ] Type a question, click **Ask AI**. The answer appears word by word in the overlay and in the response card.
+- [ ] Ask again and click **Stop response** quickly. The overlay says "Response stopped."
+- [ ] Click **New chat**. The conversation is cleared.
+
+### 3. Live session
+- [ ] Play a video with speech. Press **Ctrl+Shift+\\**. The overlay turns red ("Recording") and the clock starts.
+- [ ] Open **Transcript**. Text appears about every 6 to 10 seconds.
+- [ ] Press **Ctrl+Enter**. The answer uses the transcript.
+- [ ] Type a question in the workspace and press **Ctrl+Enter** there. Your question is the one that is asked.
+- [ ] Back on **Meeting**, click **Pause audio**, then **Resume audio**. The old text stays and new text is added.
+- [ ] Press **Ctrl+Shift+\\**. The session ends.
+- [ ] Open **History**. The meeting is there, and its label changes from "Transcript" to "Notes" after a moment.
+
+### 4. Screenshots
+- [ ] Press **Alt+Shift+Space**, drag a box. You get a code answer, and it is in your clipboard (paste it somewhere).
+- [ ] Press **Alt+Shift+Space**, then **Esc**. Nothing is asked.
+- [ ] On **Meeting**, click **Full screenshot**. You get an answer.
+- [ ] Click **Improve solution**. You get a second, improved answer.
+- [ ] Tick **Use screen context** and ask a question. Our windows hide for a moment, then the answer arrives.
+
+### 5. Overlay
+- [ ] **Ctrl+\\** hides and shows it.
+- [ ] While it is visible: **Ctrl+Arrows** move it, **Ctrl+Shift+Up/Down** scroll a long answer.
+- [ ] **Alt+Shift+-** and **Alt+Shift+=** change opacity. **Alt+Shift+0** resets it.
+- [ ] The **•••** button opens the menu. **Transcript** in it shows the transcript panel.
+- [ ] Click the mode name in the toolbar and choose another mode.
+- [ ] Drag it by the ⠿ handle, slowly and then quickly. It follows the mouse and stops when you let go.
+- [ ] Click anywhere in the overlay, then press **Esc**. It hides.
+- [ ] With no session and **Use screen context** off: show the overlay with **Ctrl+\\**, click another app, then press **Ctrl+Enter** and type. The text goes into the overlay. **Esc** hides it.
+
+### 6. Stealth and protection
+- [ ] Click **Protect** in the overlay, then take a screenshot with **Win+Shift+S**. The overlay is not in the picture. Click **Protect** again to turn it off.
+- [ ] **Alt+Shift+S**: the workspace and tray icon disappear, and clicks go through the overlay.
+- [ ] **Alt+Shift+S** again: everything comes back.
+
+### 7. Context library and modes
+- [ ] **Context library**: add a PDF, DOCX or text file. It shows "Ready".
+- [ ] Write something in **Your notes** and click **Save text**.
+- [ ] **Modes**: click a mode, change the text, click **Save and activate**. Your copy appears in the list with a check mark.
+
+### 8. History
+- [ ] Type in the search box. The list filters while you type.
+- [ ] Open a meeting, change the title, click **Save changes**.
+- [ ] Click **Copy Markdown** and paste it somewhere.
+
+### 9. Settings
+- [ ] Set **Default opacity** to 20 and click **Save settings**. You get an error.
+- [ ] Set it to 60 and change **Full screenshot** to `Alt+Ctrl+F9` (needed because of the shortcut clash). Save. You see "Settings saved", and the overlay becomes more transparent.
+- [ ] Click **Check Windows permissions**. The microphone status appears.
+
+### 10. Windows integration
+- [ ] Close the workspace with X. The app keeps running.
+- [ ] Right-click the tray icon, **Open Meeting Copilot**. The workspace returns.
+- [ ] Run the app command again in a third window (set the environment line there too). It exits at once and the first app's workspace comes to the front.
+- [ ] Tray icon, **Quit**. The app closes.
+
+## Not tested yet, please watch these
+
+My automated checks did not cover: tray menu clicks, scrolling a long answer, the microphone with real speech, more than one monitor or display scaling, a real Meet/Zoom/Teams call, and real OpenAI or Groq keys.
+
+Dragging, Esc and Ctrl+Enter were tested with simulated messages on a hidden desktop ([e2e/hidden_desktop.py](e2e/hidden_desktop.py)), not with a real mouse and keyboard. Please try them by hand in step 5.
+
+## If something goes wrong
+
+App stuck or hidden:
+
+```powershell
+Stop-Process -Name meeting-copilot
+```
+
+Shortcut does nothing: another app may own it. Change it in Settings.
+
+No answer arrives: check that window 1 is still running.
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8787/health
+```
+
+## Finish
+
+Press Ctrl+C in window 1, then remove the test data:
+
+```powershell
+Remove-Item -Recurse "$env:TEMP\meeting-copilot-test"
+```
+
+## Report a problem
+
+Copy this for each one: step number, what you did, what you expected, what happened, and a screenshot.

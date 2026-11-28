@@ -3,7 +3,7 @@ use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::controller::{Action, Store, StoreEvent};
+use crate::controller::{Action, AskTarget, Store, StoreEvent};
 use crate::model::{AppState, Page};
 use crate::theme as t;
 use crate::ui::fields::{self, Opt, SelectBox};
@@ -116,7 +116,13 @@ impl WorkspaceView {
                 }
                 StoreEvent::NewChat => this.question.update(cx, |q, cx| q.set_value("", window, cx)),
                 StoreEvent::OpenPage(_) => this.main_scroll.set_offset(point(px(0.), px(0.))),
-                StoreEvent::AskShortcut => this.submit_question(window, cx),
+                StoreEvent::AskShortcut(AskTarget::Workspace) => {
+                    // `showPage("meeting")`, then the form is submitted.
+                    if this.store.read(cx).state.page != Page::Meeting {
+                        Store::dispatch(&this.store, Action::OpenPage(Page::Meeting), cx);
+                    }
+                    this.submit_question(window, cx)
+                }
                 StoreEvent::SettingsSaved => this.reload_settings(window, cx),
                 StoreEvent::MeetingOpened { id, title, notes, transcript } => {
                     let ps = &mut this.page_state;
@@ -261,6 +267,11 @@ impl WorkspaceView {
             out.push((key.to_string(), fields::input_value(input, cx)));
         }
         out
+    }
+
+    /// Test automation only.
+    pub fn set_question(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.question.update(cx, |q, cx| q.set_value(text, window, cx));
     }
 
     pub fn submit_question(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -966,12 +977,6 @@ impl Render for WorkspaceView {
             .flex()
             .flex_row()
             .track_focus(&self.focus)
-            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                // `attachLocalShortcuts` ran on `before-input-event`, ahead of the page.
-                if crate::shortcuts::handle_local(&this.store, &event.keystroke, cx) {
-                    cx.stop_propagation();
-                }
-            }))
             .bg(t::surface())
             .text_color(t::ink())
             .font_family(t::FONT)
