@@ -179,7 +179,11 @@ fn run_shot(args: shots::ShotArgs, cx: &mut App) {
     let out = args.out.clone();
     match kind {
         shots::ShotWindow::Workspace => {
-            let (_, _, hwnd) = windows::create_workspace(store, 60., 40., cx).expect("workspace");
+            let modes_shot = args.id == "S10";
+            let (_, view, hwnd) = windows::create_workspace(store, 60., 40., cx).expect("workspace");
+            if modes_shot {
+                let _ = view_window_update(&view, cx);
+            }
             // Keep other windows from covering the capture.
             win::show_no_activate(hwnd, true);
             cx.spawn(async move |cx| {
@@ -205,4 +209,19 @@ fn run_shot(args: shots::ShotArgs, cx: &mut App) {
             .detach();
         }
     }
+}
+
+/// Reference still S10: the Modes page with the General editor open.
+fn view_window_update(view: &Entity<ui::workspace::WorkspaceView>, cx: &mut App) -> Option<()> {
+    let windows = cx.windows();
+    for handle in windows {
+        let _ = handle.update(cx, |_, window, cx| {
+            view.update(cx, |v, cx| {
+                let general = v.store.read(cx).state.modes.iter().find(|m| m.id == "general").cloned();
+                ui::pages::open_mode_editor(v, general.as_ref(), window, cx);
+            })
+        });
+        return Some(());
+    }
+    None
 }

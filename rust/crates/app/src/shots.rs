@@ -88,6 +88,7 @@ fn mode(id: &str, title: &str, group: Option<&str>, description: &str) -> ModeIn
         group: group.map(Into::into),
         description: Some(description.into()),
         instructions: description.into(),
+        icon: Some(if id == "general" { "▤" } else { "◇" }.into()),
         built_in: true,
         reference_ids: Some(vec![]),
     }
@@ -167,6 +168,30 @@ pub fn shot(id: &str) -> (AppState, ShotWindow) {
             s.transcript = TRANSCRIPT.into();
             ShotWindow::Workspace
         }
+        "S08" => {
+            s.page = Page::History;
+            let at = |iso: &str| chrono::NaiveDateTime::parse_from_str(iso, "%Y-%m-%dT%H:%M").map(|d| d.and_local_timezone(chrono::Local).unwrap().timestamp_millis()).unwrap_or(0);
+            s.meetings = vec![
+                MeetingItem { id: "a1".into(), title: "Weekly product sync".into(), started_at: at("2026-11-27T10:00"), ended_at: at("2026-11-27T10:42"), has_notes: true },
+                MeetingItem { id: "a2".into(), title: "Payment retry incident review".into(), started_at: at("2026-11-26T15:30"), ended_at: at("2026-11-26T15:58"), has_notes: true },
+                MeetingItem { id: "a3".into(), title: "Meeting · Nov 24, 2026, 9:05 AM".into(), started_at: at("2026-11-24T09:05"), ended_at: at("2026-11-24T09:17"), has_notes: false },
+            ];
+            ShotWindow::Workspace
+        }
+        "S09" => {
+            s.page = Page::Context;
+            s.context_files = vec![
+                ContextFile { id: "f1".into(), name: "Q4 launch plan.pdf".into(), size: 248000, added_at: "2026-11-25T09:00:00.000Z".into(), available: true, error: None },
+                ContextFile { id: "f2".into(), name: "retry-service.ts".into(), size: 6100, added_at: "2026-11-26T09:00:00.000Z".into(), available: true, error: None },
+            ];
+            s.context_text = "Project Falcon ships the new checkout on Friday. Priya owns payments; Marco owns support comms.".into();
+            ShotWindow::Workspace
+        }
+        "S10" => {
+            s.page = Page::Modes;
+            s.modes = full_modes();
+            ShotWindow::Workspace
+        }
         "S04" => {
             s.overlay = OverlayState { status: Status::Idle, text: String::new(), label: Some("Ready".into()) };
             ShotWindow::Overlay { transcript_open: false }
@@ -187,6 +212,25 @@ pub fn shot(id: &str) -> (AppState, ShotWindow) {
         _ => ShotWindow::Workspace,
     };
     (s, window)
+}
+
+/// The eleven built-in modes as the original lists them (titles, groups, icons).
+pub fn full_modes() -> Vec<ModeInfo> {
+    copilot_core::modes::MeetingModes::new(std::env::temp_dir().join("copilot-shot-modes-none.json"))
+        .list()
+        .modes
+        .into_iter()
+        .map(|m| ModeInfo {
+            id: m.mode.id,
+            title: m.mode.title,
+            group: m.mode.group,
+            description: m.mode.description,
+            instructions: m.mode.instructions,
+            icon: m.mode.icon,
+            built_in: m.built_in,
+            reference_ids: m.mode.reference_ids,
+        })
+        .collect()
 }
 
 /// Saves RGBA pixels as PNG.

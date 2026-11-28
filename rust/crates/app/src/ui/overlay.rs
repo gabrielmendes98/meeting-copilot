@@ -224,7 +224,7 @@ impl Render for OverlayView {
                                 div()
                                     .text_size(px(9.))
                                     .font_weight(FontWeight::MEDIUM)
-                                    .text_color(t::o_ink())
+                                    .text_color(t::with_alpha(t::o_ink(), 0.85))
                                     .bg(rgba(0xffffff10))
                                     .border_1()
                                     .border_color(rgba(0xffffff08))
@@ -285,7 +285,7 @@ impl Render for OverlayView {
                         .min_w_0()
                         .text_size(px(16.))
                         .text_color(t::o_ink())
-                        .child(Input::new(&self.composer).appearance(false).px(px(0.)).text_size(px(16.))),
+                        .child(Input::new(&self.composer).appearance(false).px(px(0.)).ml(px(-1.)).mt(px(-2.)).text_size(px(16.))),
                 )
                 .when(state.chat_active, |d| {
                     d.child(

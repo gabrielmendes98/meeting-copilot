@@ -4,7 +4,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::controller::{Action, Store};
-use crate::model::{AppState, Page};
+use crate::model::{AppState, ModeInfo, Page};
 use crate::theme as t;
 use crate::ui::fields;
 use crate::ui::kit;
@@ -25,6 +25,8 @@ pub struct PageState {
     pub editing_mode: Option<Option<String>>,
     /// "Use all documents in the context library".
     pub mode_all_refs: bool,
+    /// `<details id="history-question-panel">`.
+    pub question_panel_open: bool,
     pub mode_refs: Vec<String>,
     pub search_generation: u64,
 }
@@ -45,6 +47,7 @@ impl PageState {
             previewing_mode: None,
             editing_mode: None,
             mode_all_refs: true,
+            question_panel_open: false,
             mode_refs: Vec::new(),
             search_generation: 0,
         }
@@ -56,9 +59,10 @@ fn act(store: &Entity<Store>, action: Action) -> kit::Click {
     Box::new(move |_, _, cx| Store::dispatch(&store, action.clone(), cx))
 }
 
+/// `new Date(ms).toLocaleString()` in en-US, e.g. `11/27/2026, 10:00:00 AM`.
 fn format_date(ms: i64) -> String {
     chrono::DateTime::from_timestamp_millis(ms)
-        .map(|d| d.with_timezone(&chrono::Local).format("%b %-d, %Y, %-I:%M %p").to_string())
+        .map(|d| d.with_timezone(&chrono::Local).format("%-m/%-d/%Y, %-I:%M:%S %p").to_string())
         .unwrap_or_default()
 }
 
@@ -85,7 +89,7 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
             .map(|m| {
                 let id = m.id.clone();
                 let s = store.clone();
-                let minutes = ((m.ended_at - m.started_at) / 60_000).max(1);
+                let minutes = (((m.ended_at - m.started_at) as f64 / 60_000.).round() as i64).max(1);
                 div()
                     .id(SharedString::from(format!("meeting-{}", m.id)))
                     .relative()
@@ -102,7 +106,7 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
                     .hover(|st| st.bg(rgb(0x302a25)))
                     .on_click(move |_, _, cx| Store::dispatch(&s, Action::OpenMeeting(id.clone()), cx))
                     .child(div().text_size(px(14.)).font_weight(FontWeight(550.)).child(m.title.clone()))
-                    .child(div().text_size(px(11.)).text_color(rgb(0x938477)).child(format!("{}{}", format_date(m.started_at), if m.has_notes { " · Notes ready" } else { "" })))
+                    .child(div().text_size(px(11.)).text_color(rgb(0x938477)).child(format!("{}{}", format_date(m.started_at), if m.has_notes { " · Notes" } else { " · Transcript" })))
                     .child(div().absolute().right(px(10.)).top(px(20.)).text_size(px(10.)).text_color(rgb(0x9b8d80)).child(format!("{minutes} min")))
                     .into_any_element()
             })
@@ -143,7 +147,7 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
                         })
                         .child("←"),
                 )
-                .child(div().flex_1().text_size(px(18.)).child(gpui_kit::component::input::Input::new(&ps.history_search).appearance(false)))
+                .child(div().flex_1().h(px(48.)).flex().items_center().child(gpui_kit::component::input::Input::new(&ps.history_search).appearance(false).px(px(0.)).text_size(px(18.))))
                 .child(
                     div()
                         .id("history-search-icon")
@@ -217,7 +221,13 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
                 .text_size(px(10.))
                 .text_color(rgb(0x998676))
                 .child("Saved on this PC")
-                .child(kit::text_button("history-new-chat", "New chat", Some(new_chat), false, act(&store, Action::NewChat))),
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .child(kit::text_button("history-new-chat", "New chat", None, false, act(&store, Action::NewChat)))
+                        .child(div().ml(px(6.)).px(px(5.)).py(px(3.)).rounded(px(5.)).bg(rgb(0x453a31)).child(kit::kbd(new_chat, false))),
+                ),
         );
 
     let detail = ps.selected_meeting.clone().map(|id| {
@@ -266,13 +276,32 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
             .child(div().mt(px(10.)).p(px(20.)).text_size(px(14.)).line_height(relative(1.75)).child(ps.meeting_transcript.clone()))
     });
 
+    let panel_open = ps.question_panel_open;
+    let e_panel = cx.entity();
     div()
         .child(browser)
         .child(
             div()
                 .mb(px(22.))
-                .child(div().my(px(12.)).text_size(px(11.)).text_color(rgb(0xb3a090)).child("Ask a specific question or ask about a selected meeting"))
                 .child(
+                    div()
+                        .id("history-question-panel")
+                        .my(px(12.))
+                        .flex()
+                        .gap(px(6.))
+                        .text_size(px(11.))
+                        .text_color(rgb(0xb3a090))
+                        .cursor_pointer()
+                        .on_click(move |_, _, cx| {
+                            e_panel.update(cx, |v, cx| {
+                                v.page_state.question_panel_open = !v.page_state.question_panel_open;
+                                cx.notify()
+                            })
+                        })
+                        .child(if panel_open { "▾" } else { "▸" })
+                        .child("Ask a specific question or ask about a selected meeting"),
+                )
+                .when(panel_open || ps.selected_meeting.is_some(), |d| d.child(
                     kit::settings_card().mt(px(14.)).child(kit::field(
                         "Your question",
                         div().flex().items_center().gap(px(10.)).child(fields::input_el(&ps.history_question).flex_1()).child(kit::secondary_button("submit-history-question", "Ask matches", None, state.busy, {
@@ -286,7 +315,7 @@ pub fn history_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context
                             })
                         })),
                     )),
-                ),
+                )),
         )
         .children(detail)
 }
@@ -407,50 +436,60 @@ pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<W
     let store = view.store.clone();
     let entity = cx.entity();
     let ps = &view.page_state;
-    let previewing = ps.previewing_mode.clone().unwrap_or_else(|| state.selected_mode.clone());
-    let preview = state.modes.iter().find(|m| m.id == previewing).cloned().or_else(|| state.active_mode().cloned());
+    let open_id = ps.previewing_mode.clone();
+    let editing = ps.editing_mode.is_some();
+
+    // `renderModes`: optional group label, then "<icon>  <title>  ✓".
     let mut nav: Vec<AnyElement> = Vec::new();
-    let mut last_group: Option<Option<String>> = None;
+    let mut group: Option<String> = None;
     for mode in &state.modes {
-        let group = if mode.built_in { mode.group.clone() } else { Some("Custom".to_string()) };
-        if last_group.as_ref() != Some(&group) {
-            if let Some(g) = &group {
-                nav.push(div().text_size(px(10.)).text_color(rgb(0x96897e)).px(px(10.)).pt(px(19.)).pb(px(7.)).child(g.to_uppercase()).into_any_element());
-            }
-            last_group = Some(group);
+        if mode.group.is_some() && mode.group != group {
+            nav.push(div().text_size(px(10.)).text_color(rgb(0x96897e)).px(px(10.)).pt(px(19.)).pb(px(7.)).child(mode.group.clone().unwrap_or_default()).into_any_element());
         }
-        let id = mode.id.clone();
-        let selected = mode.id == previewing;
+        let group_end = group.is_some() && mode.group.is_none();
+        group = mode.group.clone();
+        let icon = mode.icon.clone().unwrap_or_else(|| if mode.built_in { "▤".into() } else { "◈".into() });
+        let check = if mode.id == state.selected_mode { "  ✓" } else { "" };
+        let previewing = editing && open_id.as_deref() == Some(mode.id.as_str());
         let e = entity.clone();
+        let m = mode.clone();
         nav.push(
             div()
                 .id(SharedString::from(format!("mode-{}", mode.id)))
+                .when(group_end, |d| d.mt(px(12.)))
                 .rounded(px(9.))
                 .px(px(10.))
                 .py(px(12.))
                 .text_size(px(12.))
                 .line_height(relative(1.5))
-                .text_color(if selected { white().into() } else { rgb(0xbcb1a8) })
-                .when(selected, |d| d.bg(rgb(0x3b3530)))
+                .text_color(if previewing { white().into() } else { rgb(0xbcb1a8) })
+                .when(previewing, |d| d.bg(rgb(0x3b3530)))
                 .hover(|s| s.bg(rgb(0x3b3530)).text_color(white()))
                 .cursor_pointer()
-                .on_click(move |_, _, cx| {
-                    e.update(cx, |v, cx| {
-                        v.page_state.previewing_mode = Some(id.clone());
-                        v.page_state.editing_mode = None;
-                        cx.notify();
-                    })
-                })
-                .child(mode.title.clone())
+                .on_click(move |_, window, cx| e.update(cx, |v, cx| open_mode_editor(v, Some(&m), window, cx)))
+                .child(format!("{icon}  {}{check}", mode.title))
                 .into_any_element(),
         );
     }
-    let active_title = state.active_mode().map(|m| m.title.clone()).unwrap_or_default();
-    let detail = preview.map(|mode| {
-        let editing = ps.editing_mode.is_some();
-        let is_active = mode.id == state.selected_mode;
-        let id = mode.id.clone();
-        let e = entity.clone();
+
+    let active_title = state.active_mode().map(|m| m.title.clone()).unwrap_or_else(|| "General".into());
+    let editor = editing.then(|| {
+        let mode = open_id.as_ref().and_then(|id| state.modes.iter().find(|m| &m.id == id)).cloned();
+        let custom_id = ps.editing_mode.clone().flatten();
+        let title = mode.as_ref().map(|m| m.title.clone()).unwrap_or_else(|| "New mode".into());
+        let description = mode.as_ref().and_then(|m| m.description.clone()).unwrap_or_else(|| "Your instructions and reference files, tailored to the conversation.".into());
+        let hint = if mode.is_some() && custom_id.is_none() {
+            "Use this mode as-is, or save your edited instructions and files as a custom mode."
+        } else {
+            "Instructions and selected documents guide AI responses while this mode is active."
+        };
+        let built_in = mode.as_ref().is_some_and(|m| m.built_in);
+        let is_active = mode.as_ref().is_some_and(|m| m.id == state.selected_mode);
+        let name = ps.mode_name.clone();
+        let instructions = ps.mode_instructions.clone();
+        let s_save = store.clone();
+        let e_save = entity.clone();
+        let e_cancel = entity.clone();
         div()
             .flex()
             .flex_col()
@@ -460,79 +499,16 @@ pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<W
                     .items_center()
                     .gap(px(12.))
                     .mb(px(18.))
-                    .child(div().text_size(px(22.)).font_weight(FontWeight::SEMIBOLD).child(if editing { fields::input_value(&ps.mode_name, cx) } else { mode.title.clone() }))
+                    .child(div().text_size(px(22.)).font_weight(FontWeight::SEMIBOLD).child(title))
                     .child(div().text_size(px(8.)).text_color(rgb(0x948578)).child("CUSTOM INSTRUCTIONS")),
             )
-            .when_some(mode.description.clone(), |d, desc| d.child(div().mb(px(13.)).text_size(px(12.)).line_height(relative(1.8)).text_color(rgb(0xb9a99c)).child(desc)))
-            .when(!editing, |d| {
-                d.child(div().mb(px(25.)).text_size(px(12.)).line_height(relative(1.8)).text_color(t::muted()).child(mode.instructions.clone())).child(
-                    div()
-                        .flex()
-                        .gap(px(10.))
-                        .child(kit::primary_button("mode-use", if is_active { "Active" } else { "Use this mode" }, None, is_active, act(&store, Action::ChooseMode(id.clone()))))
-                        .child(kit::secondary_button("mode-customize", if mode.built_in { "Customize mode" } else { "Edit mode" }, None, false, {
-                            let mode = mode.clone();
-                            Box::new(move |_, window, cx| {
-                                let mode = mode.clone();
-                                e.update(cx, |v, cx| {
-                                    let title = if mode.built_in { format!("{} copy", mode.title) } else { mode.title.clone() };
-                                    v.page_state.mode_name.update(cx, |i, cx| i.set_value(title, window, cx));
-                                    v.page_state.mode_instructions.update(cx, |i, cx| i.set_value(mode.instructions.clone(), window, cx));
-                                    v.page_state.editing_mode = Some(if mode.built_in { None } else { Some(mode.id.clone()) });
-                                    // New template copies start with no selected documents.
-                                    v.page_state.mode_all_refs = !mode.built_in && mode.reference_ids.is_none();
-                                    v.page_state.mode_refs = if mode.built_in { Vec::new() } else { mode.reference_ids.clone().unwrap_or_default() };
-                                    cx.notify();
-                                })
-                            })
-                        })),
-                )
-            })
-            .when(editing, |d| {
-                let editing_id = ps.editing_mode.clone().flatten();
-                let name = ps.mode_name.clone();
-                let instructions = ps.mode_instructions.clone();
-                let s = store.clone();
-                let e2 = entity.clone();
-                let e3 = entity.clone();
-                d.child(kit::field("Mode name", fields::input_el(&ps.mode_name)).mb(px(17.)))
-                    .child(kit::field("Meeting context", fields::textarea_el(&ps.mode_instructions, 190.)).mb(px(17.)))
-                    .child(references_fieldset(state, ps, &store, &entity))
-                    .child(
-                        div()
-                            .flex()
-                            .gap(px(10.))
-                            .py(px(14.))
-                            .border_t_1()
-                            .border_color(t::line())
-                            .child(kit::secondary_button("mode-save", "Save and activate", None, state.busy, {
-                                let editing_id = editing_id.clone();
-                                let e_refs = entity.clone();
-                                Box::new(move |_, _, cx| {
-                                    let title = name.read(cx).value().to_string();
-                                    let body = instructions.read(cx).value().to_string();
-                                    let (all, refs) = {
-                                        let ps = &e_refs.read(cx).page_state;
-                                        (ps.mode_all_refs, ps.mode_refs.clone())
-                                    };
-                                    let references = Some(if all { None } else { Some(refs) });
-                                    Store::dispatch(&s, Action::SaveMode { id: editing_id.clone(), title, instructions: body, references }, cx);
-                                    e2.update(cx, |v, cx| {
-                                        v.page_state.editing_mode = None;
-                                        cx.notify()
-                                    });
-                                })
-                            }))
-                            .child(kit::text_button("mode-cancel", "Cancel", None, false, Box::new(move |_, _, cx| {
-                                e3.update(cx, |v, cx| {
-                                    v.page_state.editing_mode = None;
-                                    cx.notify()
-                                })
-                            })))
-                            .when_some(editing_id.clone(), |d, id| d.child(kit::text_button("mode-delete", "Delete mode", None, false, act(&store, Action::DeleteMode(id))))),
-                    )
-            })
+            .child(div().mb(px(13.)).text_size(px(12.)).line_height(relative(1.8)).text_color(rgb(0xb9a99c)).child(description))
+            .child(div().mb(px(25.)).text_size(px(12.)).line_height(relative(1.8)).text_color(t::muted()).child(hint))
+            .child(kit::field("Mode name", fields::input_el(&ps.mode_name)).mb(px(17.)))
+            .child(kit::field("Meeting context", fields::textarea_el(&ps.mode_instructions, 190.)).mb(px(17.)))
+            .child(references_fieldset(state, ps, &store, &entity))
     });
+
     div()
         .child(
             div()
@@ -554,16 +530,7 @@ pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<W
                         .pr(px(16.))
                         .child(kit::text_button("create-mode", "＋ New mode", None, false, {
                             let e = entity.clone();
-                            Box::new(move |_, window, cx| {
-                                e.update(cx, |v, cx| {
-                                    v.page_state.mode_name.update(cx, |i, cx| i.set_value("", window, cx));
-                                    v.page_state.mode_instructions.update(cx, |i, cx| i.set_value("", window, cx));
-                                    v.page_state.editing_mode = Some(None);
-                                    v.page_state.mode_all_refs = true;
-                                    v.page_state.mode_refs.clear();
-                                    cx.notify();
-                                })
-                            })
+                            Box::new(move |_, window, cx| e.update(cx, |v, cx| open_mode_editor(v, None, window, cx)))
                         }))
                         .child(div().mt(px(18.)).flex().flex_col().gap(px(4.)).children(nav)),
                 )
@@ -571,7 +538,7 @@ pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<W
                     div()
                         .flex_1()
                         .min_w_0()
-                        .children(detail)
+                        .children(editor)
                         .child(
                             div()
                                 .border_t_1()
@@ -585,6 +552,26 @@ pub fn modes_page(view: &mut WorkspaceView, state: &AppState, cx: &mut Context<W
                         ),
                 ),
         )
+}
+
+/// `openModeEditor`: a built-in opens as an editable copy, a custom mode opens for editing,
+/// `None` starts a new mode.
+pub fn open_mode_editor(v: &mut WorkspaceView, mode: Option<&ModeInfo>, window: &mut Window, cx: &mut Context<WorkspaceView>) {
+    let custom = mode.filter(|m| !m.built_in);
+    let name = match mode {
+        Some(m) if custom.is_some() => m.title.clone(),
+        Some(m) => format!("{} copy", m.title.chars().take(55).collect::<String>()),
+        None => String::new(),
+    };
+    let instructions = mode.map(|m| m.instructions.clone()).unwrap_or_default();
+    let ps = &mut v.page_state;
+    ps.previewing_mode = mode.map(|m| m.id.clone());
+    ps.editing_mode = Some(custom.map(|m| m.id.clone()));
+    ps.mode_all_refs = custom.is_some_and(|m| m.reference_ids.is_none());
+    ps.mode_refs = custom.and_then(|m| m.reference_ids.clone()).unwrap_or_default();
+    ps.mode_name.update(cx, |i, cx| i.set_value(name, window, cx));
+    ps.mode_instructions.update(cx, |i, cx| i.set_value(instructions, window, cx));
+    cx.notify();
 }
 
 /// The mode editor's "Files" fieldset (`#mode-references`).
@@ -680,4 +667,59 @@ fn references_fieldset(state: &AppState, ps: &PageState, store: &Entity<Store>, 
                 div().flex().flex_col().children(files).into_any_element()
             })
         })
+}
+
+/// The mode editor's action row, pinned to the bottom of the page like the original's
+/// `position: sticky` bar.
+pub fn mode_actions(view: &WorkspaceView, state: &AppState, cx: &mut Context<WorkspaceView>) -> Option<Div> {
+    let store = view.store.clone();
+    let entity = cx.entity();
+    let ps = &view.page_state;
+    let _ = ps.editing_mode.as_ref()?;
+    let open_id = ps.previewing_mode.clone();
+    let mode = open_id.as_ref().and_then(|id| state.modes.iter().find(|m| &m.id == id)).cloned();
+    let custom_id = ps.editing_mode.clone().flatten();
+    let built_in = mode.as_ref().is_some_and(|m| m.built_in);
+    let is_active = mode.as_ref().is_some_and(|m| m.id == state.selected_mode);
+    let name = ps.mode_name.clone();
+    let instructions = ps.mode_instructions.clone();
+    let s_save = store.clone();
+    let e_save = entity.clone();
+    let e_cancel = entity.clone();
+    Some(div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .py(px(14.))
+                    .border_t_1()
+                    .border_color(t::line())
+                    .when_some(mode.as_ref().filter(|_| built_in).map(|m| m.id.clone()), |d, id| {
+                        d.child(kit::primary_button("mode-use-template", if is_active { "Active" } else { "Use this mode" }, None, is_active, act(&store, Action::ChooseMode(id))))
+                    })
+                    .child(kit::secondary_button("mode-save", "Save and activate", None, state.busy, {
+                        let custom_id = custom_id.clone();
+                        Box::new(move |_, _, cx| {
+                            let title = name.read(cx).value().to_string();
+                            let body = instructions.read(cx).value().to_string();
+                            let (all, refs) = {
+                                let ps = &e_save.read(cx).page_state;
+                                (ps.mode_all_refs, ps.mode_refs.clone())
+                            };
+                            let references = Some(if all { None } else { Some(refs) });
+                            Store::dispatch(&s_save, Action::SaveMode { id: custom_id.clone(), title, instructions: body, references }, cx);
+                            e_save.update(cx, |v, cx| {
+                                v.page_state.editing_mode = None;
+                                cx.notify()
+                            });
+                        })
+                    }))
+                    .child(kit::text_button("mode-cancel", "Cancel", None, false, Box::new(move |_, _, cx| {
+                        e_cancel.update(cx, |v, cx| {
+                            v.page_state.editing_mode = None;
+                            cx.notify()
+                        })
+                    })))
+                    .when_some(custom_id.clone(), |d, id| d.child(kit::text_button("mode-delete", "Delete mode", None, false, act(&store, Action::DeleteMode(id))))),
+            
+    )
 }

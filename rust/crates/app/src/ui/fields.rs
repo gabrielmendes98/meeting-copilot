@@ -99,10 +99,11 @@ pub fn new_textarea(value: &str, placeholder: &str, window: &mut Window, cx: &mu
 pub fn textarea_el(input: &Entity<TextareaState>, min_height: f32) -> Div {
     kit::input_box()
         .px(px(12.))
-        .py(px(10.))
-        .min_h(px(min_height))
+        .pt(px(6.))
+        .pb(px(14.))
+        .min_h(px(min_height + 4.))
         .line_height(relative(1.7))
-        .child(gpui_kit::component::input::Textarea::new(input).appearance(false).h(px(min_height - 22.)))
+        .child(gpui_kit::component::input::Textarea::new(input).appearance(false).p(px(0.)).h(px(min_height - 22.)))
 }
 
 pub fn input_value(input: &Entity<InputState>, cx: &App) -> String {

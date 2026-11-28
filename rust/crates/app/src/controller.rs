@@ -169,6 +169,7 @@ impl Store {
                 group: m.mode.group.clone(),
                 description: m.mode.description.clone(),
                 instructions: m.mode.instructions.clone(),
+                icon: m.mode.icon.clone(),
                 built_in: m.built_in,
                 reference_ids: m.mode.reference_ids.clone(),
             })

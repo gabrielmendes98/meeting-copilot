@@ -163,7 +163,6 @@ pub fn input_box() -> Div {
         .bg(t::input_bg())
         .text_size(px(12.))
         .text_color(t::input_text())
-        .font_weight(FontWeight::NORMAL)
 }
 
 /// Native-style checkbox square used by "Use screen context" and the overlay switch.

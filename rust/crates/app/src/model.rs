@@ -77,6 +77,7 @@ pub struct ModeInfo {
     pub group: Option<String>,
     pub description: Option<String>,
     pub instructions: String,
+    pub icon: Option<String>,
     pub built_in: bool,
     pub reference_ids: Option<Vec<String>>,
 }

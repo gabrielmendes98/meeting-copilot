@@ -300,7 +300,7 @@ impl WorkspaceView {
                 })
                 .when(!active, |d| d.hover(|s| s.bg(t::nav_hover())))
                 .on_click(move |_, _, cx| Store::dispatch(&store, Action::OpenPage(page), cx))
-                .child(div().w(px(22.)).font_family("Segoe UI Symbol").text_size(px(20.)).text_color(t::nav_icon()).child(icon))
+                .child(div().w(px(22.)).font_family("Segoe UI Symbol").text_size(px(20.)).line_height(px(27.67)).text_color(t::nav_icon()).child(icon))
                 .child(label)
                 .when_some(count, |d, n| {
                     d.child(div().ml_auto().bg(t::count_bg()).text_color(t::count_text()).rounded(px(5.)).px(px(6.)).py(px(2.)).text_size(px(10.)).child(n.to_string()))
@@ -579,7 +579,7 @@ impl WorkspaceView {
             )
             .children(conversation)
             .child(div().mb(px(17.)).text_size(px(12.)).font_weight(FontWeight::MEDIUM).child("Your question"))
-            .child(fields::textarea_el(&self.question, 120.))
+            .child(fields::textarea_el(&self.question, 120.).font_weight(FontWeight::NORMAL))
             .child(
                 div()
                     .mt(px(12.))
@@ -995,7 +995,14 @@ impl Render for WorkspaceView {
                             .track_scroll(&self.main_scroll)
                             .child(div().max_w(px(1100.)).mx_auto().px(px(34.)).pt(px(30.)).pb(px(42.)).child(page)),
                     )
-                    .when(state.page == Page::Settings, |d| d.child(self.save_bar(&state))),
+                    .when(state.page == Page::Settings, |d| d.child(self.save_bar(&state)))
+                    .when_some((state.page == Page::Modes).then(|| pages::mode_actions(self, &state, cx)).flatten(), |d, bar| {
+                        d.child(
+                            div().flex_none().bg(t::surface()).child(
+                                div().max_w(px(1100.)).mx_auto().pl(px(34. + 205. + 28.)).pr(px(34.)).child(bar.border_t_1().border_color(t::line())),
+                            ),
+                        )
+                    }),
             )
             .children(self.notice(&state))
     }
