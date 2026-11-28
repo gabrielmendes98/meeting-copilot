@@ -174,8 +174,15 @@ pub fn normalize_shortcut(value: &str, platform: Platform) -> String {
 /// Validate settings submitted by the settings form (`validateSettings`). Every
 /// setting in [`SETTING_DEFAULTS`] must be a string; values are trimmed. API keys
 /// are optional and only included when non-blank, so a blank key field keeps the
-/// stored key. Unknown fields are dropped.
+/// stored key. Unknown fields are dropped. Shortcut conflicts are detected for
+/// the current platform, as the original used `process.platform`.
 pub fn validate_settings(input: &Value) -> Result<Env, String> {
+    validate_settings_for(input, Platform::current())
+}
+
+/// [`validate_settings`] with shortcut conflicts detected as on `platform`
+/// (`CommandOrControl` is `Cmd` on macOS and `Ctrl` elsewhere).
+pub fn validate_settings_for(input: &Value, platform: Platform) -> Result<Env, String> {
     let source: Option<&Map<String, Value>> = match input {
         Value::Object(map) => Some(map),
         // Arrays are objects in JS; they have none of the setting names.
@@ -231,7 +238,6 @@ pub fn validate_settings(input: &Value) -> Result<Env, String> {
         return Err("Overlay opacity must be a whole percentage between 30 and 100.".into());
     }
     result.insert("OVERLAY_OPACITY".into(), (opacity as i64).to_string());
-    let platform = Platform::current();
     let mut shortcuts: Vec<String> = SHORTCUT_KEYS
         .iter()
         .map(|key| result[*key].as_str())
@@ -472,7 +478,7 @@ impl SettingsStore {
     /// [`validate_settings`]) and apply it to `env`. Each API key is the non-blank
     /// value in `input`, else the current one in `env`; it goes to the secret
     /// store, never to `settings.json`. Nothing is written to the file and `env`
-    /// is unchanged when the secret store fails.
+    /// is unchanged when the secret store cannot store or remove a key.
     pub fn save(&self, input: &Env, env: &mut Env) -> Result<(), String> {
         let mut stored = OrderedMap::new();
         for (key, _) in SETTING_DEFAULTS {
@@ -501,8 +507,11 @@ impl SettingsStore {
                 });
             match value {
                 Some(value) => self.secrets.set(key, &value).map_err(unavailable)?,
+                // Without a key nothing needs the store, so an unreadable store does
+                // not block saving (`src/settings.ts:52` only encrypts when a value
+                // exists). A key it does report is still removed.
                 None => {
-                    if self.secrets.get(key).map_err(unavailable)?.is_some() {
+                    if let Ok(Some(_)) = self.secrets.get(key) {
                         self.secrets.delete(key).map_err(unavailable)?;
                     }
                 }

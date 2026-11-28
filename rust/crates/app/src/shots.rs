@@ -30,6 +30,15 @@ pub enum ShotWindow {
     Overlay { transcript_open: bool },
 }
 
+/// Extra per-shot view setup: main-area scroll (px) and an open overlay menu.
+pub fn scroll_for(id: &str) -> f32 {
+    if id == "S11" { 1150. } else { 0. }
+}
+
+pub fn more_open_for(id: &str) -> bool {
+    id == "S12"
+}
+
 pub fn defaults() -> BTreeMap<String, String> {
     [
         ("AGENT_PROVIDER", "openai"),
@@ -191,6 +200,27 @@ pub fn shot(id: &str) -> (AppState, ShotWindow) {
             s.page = Page::Modes;
             s.modes = full_modes();
             ShotWindow::Workspace
+        }
+        "S11" => {
+            s.page = Page::Settings;
+            ShotWindow::Workspace
+        }
+        "S14" => {
+            s.configuration_error = "Add your API keys in Settings to get started.".into();
+            s.overlay = OverlayState { status: Status::Error, text: "Add your AI provider key in Settings.".into(), label: None };
+            ShotWindow::Workspace
+        }
+        "S12" => {
+            s.listening = true;
+            s.session_started_at = Some(Instant::now() - Duration::from_secs(94));
+            s.clock_override = Some("01:37".into());
+            s.busy = false;
+            s.overlay = OverlayState { status: Status::Thinking, text: "Thinking…".into(), label: Some("Ask AI".into()) };
+            ShotWindow::Overlay { transcript_open: false }
+        }
+        "S13" => {
+            s.overlay = OverlayState { status: Status::Error, text: "Add your API keys in Meeting Copilot → Settings to get started.".into(), label: None };
+            ShotWindow::Overlay { transcript_open: false }
         }
         "S04" => {
             s.overlay = OverlayState { status: Status::Idle, text: String::new(), label: Some("Ready".into()) };

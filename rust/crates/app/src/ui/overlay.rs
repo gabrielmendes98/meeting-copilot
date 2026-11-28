@@ -17,6 +17,8 @@ pub struct OverlayView {
     more_open: bool,
     mode_menu_open: bool,
     focus: FocusHandle,
+    /// Cursor and window position when a handle drag started, and the overlay HWND.
+    drag: Option<((i32, i32), (i32, i32), isize)>,
     /// Height of the card plus its margins, measured at the last paint.
     pub content_height: f32,
     pub reply_scroll: ScrollHandle,
@@ -74,6 +76,7 @@ impl OverlayView {
             more_open: false,
             mode_menu_open: false,
             focus: cx.focus_handle(),
+            drag: None,
             content_height: 0.,
             reply_scroll: ScrollHandle::new(),
             backdrop: false,
@@ -83,6 +86,10 @@ impl OverlayView {
             },
             _subscriptions: subs,
         }
+    }
+
+    pub fn set_more_open(&mut self, open: bool) {
+        self.more_open = open;
     }
 
     pub fn open_transcript(&mut self, open: bool) {
@@ -120,6 +127,24 @@ impl OverlayView {
     fn act(&self, action: Action, cx: &mut Context<Self>) {
         Store::dispatch(&self.store, action, cx);
     }
+}
+
+/// The "•••" summary of `.widget-more`.
+fn more_button(cx: &mut Context<OverlayView>) -> Stateful<Div> {
+    div()
+        .id("overlay-more")
+        .px(px(8.))
+        .py(px(6.))
+        .rounded(px(7.))
+        .bg(rgba(0xffffff09))
+        .text_color(rgb(0xc6c1bd))
+        .cursor_pointer()
+        .hover(|s| s.bg(rgba(0xffffff10)))
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.more_open = !this.more_open;
+            cx.notify()
+        }))
+        .child("•••")
 }
 
 fn tool_button_owned(id: SharedString, label: String, pressed: bool) -> Stateful<Div> {
@@ -192,7 +217,27 @@ impl Render for OverlayView {
             .border_b_1()
             .border_color(rgba(0xffffff08))
             .opacity(text_opacity)
-            .child(div().px(px(4.)).text_size(px(16.)).text_color(t::o_muted()).child("⠿"))
+            // `.drag-handle { -webkit-app-region: drag }`: drag the overlay by its handle.
+            .child(
+                div()
+                    .id("drag-handle")
+                    .px(px(4.))
+                    .text_size(px(16.))
+                    .text_color(t::o_muted())
+                    .cursor(CursorStyle::OpenHand)
+                    .when(!stealth, |d| {
+                        d.on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _: &MouseDownEvent, _, cx| {
+                                if let Some(hwnd) = cx.try_global::<crate::windows::AppWindows>().and_then(|w| w.overlay.as_ref().map(|o| o.2)) {
+                                    let (x, y, _, _) = crate::win::client_rect(hwnd);
+                                    this.drag = Some((crate::win::cursor_position(), (x, y), hwnd));
+                                }
+                            }),
+                        )
+                    })
+                    .child("⠿"),
+            )
             .child(
                 div()
                     .flex()
@@ -414,22 +459,8 @@ impl Render for OverlayView {
                 )
                 .when_some(state.clock(), |d, clock| d.child(div().text_color(t::o_ink()).child(clock)))
                 .child(tool_button("overlay-history", "History".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::OpenPage(crate::model::Page::History), cx))))
-                .child(
-                    div()
-                        .id("overlay-more")
-                        .px(px(8.))
-                        .py(px(6.))
-                        .rounded(px(7.))
-                        .bg(rgba(0xffffff09))
-                        .text_color(rgb(0xc6c1bd))
-                        .cursor_pointer()
-                        .hover(|s| s.bg(rgba(0xffffff10)))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.more_open = !this.more_open;
-                            cx.notify()
-                        }))
-                        .child("•••"),
-                )
+                // `.widget-more` summary; when open it wraps onto its own row below.
+                .when(!self.more_open, |d| d.child(more_button(cx)))
         });
 
         let more = (self.more_open && !stealth).then(|| {
@@ -437,27 +468,33 @@ impl Render for OverlayView {
             div()
                 .flex()
                 .flex_none()
-                .flex_wrap()
-                .gap(px(4.))
-                .mx(px(14.))
-                .mb(px(10.))
-                .p(px(7.))
-                .rounded(px(8.))
-                .bg(rgb(0x262525))
-                .border_t_1()
-                .border_color(rgba(0xffffff10))
+                .flex_col()
+                .px(px(14.))
+                .pb(px(10.))
                 .text_size(px(11.))
                 .opacity(text_opacity)
-                .child(tool_button("overlay-dashboard", "Open workspace".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::OpenWorkspace, cx))))
-                .child(tool_button("overlay-modes", "Modes & files".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::OpenPage(crate::model::Page::Modes), cx))))
-                .child(tool_button("overlay-new-chat", "New chat".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::NewChat, cx))))
-                .when(started, |d| d.child(tool_button("overlay-end", "End session".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::EndSession, cx)))))
-                .child(tool_button("overlay-transcript-toggle", "Transcript".into(), self.transcript_open).on_click(cx.listener(|this, _, _, cx| {
-                    this.transcript_open = !this.transcript_open;
-                    cx.notify()
-                })))
-                .child(tool_button("overlay-hide", "Hide widget".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::DismissOverlay, cx))))
-                .child(tool_button("overlay-quit", "Quit".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::Quit, cx))))
+                .child(div().flex().child(more_button(cx)))
+                .child(
+                    div()
+                        .mt(px(6.))
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(4.))
+                        .p(px(7.))
+                        .rounded(px(8.))
+                        .bg(rgb(0x262525))
+                        .border_t_1()
+                        .border_color(rgba(0xffffff10))
+                        .child(tool_button("overlay-dashboard", "Open workspace".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::OpenWorkspace, cx))))
+                        .child(tool_button("overlay-modes", "Modes & files".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::OpenPage(crate::model::Page::Modes), cx))))
+                        .child(tool_button("overlay-new-chat", "New chat".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::NewChat, cx))))
+                        .when(started, |d| d.child(tool_button("overlay-end", "End session".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::EndSession, cx)))))
+                        .child(tool_button("overlay-transcript-toggle", "Transcript".into(), self.transcript_open).on_click(cx.listener(|this, _, _, cx| {
+                            this.transcript_open = !this.transcript_open;
+                            cx.notify()
+                        })))
+                        .child(tool_button("overlay-hide", "Hide widget".into(), false).on_click(cx.listener(|this, _, _, cx| this.act(Action::DismissOverlay, cx)))),
+                )
         });
 
         // The `<select>` in the original opens a native list; here the list opens inside the
@@ -540,6 +577,17 @@ impl Render for OverlayView {
             .size_full()
             .when(self.backdrop, |d| d.bg(t::o_backdrop()))
             .track_focus(&self.focus)
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, _| {
+                let Some(((cx0, cy0), (wx, wy), hwnd)) = this.drag else { return };
+                if event.pressed_button != Some(MouseButton::Left) {
+                    this.drag = None;
+                    return;
+                }
+                let (cx1, cy1) = crate::win::cursor_position();
+                crate::win::move_client(hwnd, wx + cx1 - cx0, wy + cy1 - cy0);
+            }))
+            .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, _| this.drag = None))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, _| this.drag = None))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                 // `Escape` in overlay.js dismisses the panel.
                 if event.keystroke.key == "escape" && !event.keystroke.modifiers.modified() {

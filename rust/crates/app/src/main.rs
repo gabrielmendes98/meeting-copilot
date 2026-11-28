@@ -184,6 +184,10 @@ fn run_shot(args: shots::ShotArgs, cx: &mut App) {
             if modes_shot {
                 let _ = view_window_update(&view, cx);
             }
+            let scroll = shots::scroll_for(&args.id);
+            if scroll > 0. {
+                view.update(cx, |v, _| v.main_scroll.set_offset(point(px(0.), px(-scroll))));
+            }
             // Keep other windows from covering the capture.
             win::show_no_activate(hwnd, true);
             cx.spawn(async move |cx| {
@@ -197,7 +201,11 @@ fn run_shot(args: shots::ShotArgs, cx: &mut App) {
         }
         shots::ShotWindow::Overlay { transcript_open } => {
             let (_, view, hwnd) = windows::create_overlay(store, true, Some((60., 40., 900.)), cx).expect("overlay");
-            view.update(cx, |v, _| v.open_transcript(transcript_open));
+            let more = shots::more_open_for(&args.id);
+            view.update(cx, |v, _| {
+                v.open_transcript(transcript_open);
+                v.set_more_open(more);
+            });
             cx.spawn(async move |cx| {
                 cx.background_executor().timer(Duration::from_millis(1800)).await;
                 let height = cx.update(|cx| view.read(cx).content_height).max(160.).ceil() as i32;
