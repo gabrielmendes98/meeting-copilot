@@ -65,6 +65,8 @@ parity/          recordings of the original TypeScript's behaviour (1,184 cases)
 docs/            ARCHITECTURE.md, PARITY.md, spec/ (evidence spec with file:line citations)
 ```
 
+The landing page that presents this app is in [`../site`](../site/README.md). Its build reads the shortcut defaults, mode names and button labels from these crates and fails when the page says something else.
+
 ## Tests
 
 ```powershell

@@ -1,0 +1,239 @@
+/*
+ * Every string the page shows. `t(key)` looks the key up in the English catalog
+ * below and falls back to the key itself.
+ *
+ * Every claim here is bound by README.md › Copy: it must be true of the app as it
+ * is today. The meeting, its people and its numbers are a made-up example, the
+ * same one the mock server uses (rust/crates/mock/src/script.rs).
+ */
+
+const en: Record<string, string> = {
+    "site.meta.title": "Meeting Copilot: answers and notes from your calls, on Windows",
+    "site.meta.description":
+        "Meeting Copilot listens to your call, keeps a live transcript, and answers your questions about the conversation or your screen in a small overlay. For Windows, with your own API key.",
+
+    "site.brand.name": "Meeting Copilot",
+    "site.brand.home": "Meeting Copilot, top of page",
+    "site.nav.label": "Site",
+    "site.nav.skip": "Skip to content",
+    "site.nav.what": "What you get",
+    "site.nav.meeting": "One meeting",
+    "site.nav.setup": "Set up",
+    "site.nav.where": "What goes where",
+    "site.action.source": "Build it from source",
+    "site.action.download": "Download for Windows",
+    "site.action.github": "GitHub",
+
+    "site.hero.title.1": "Answers from your meeting,",
+    "site.hero.title.2": "while it’s still going.",
+    "site.hero.press": "You press, it answers",
+    "site.hero.body":
+        "Meeting Copilot listens to your call. Press a key to ask about what was said or what is on your screen, and the answer appears in a small overlay on top.",
+    "site.hero.secondary": "See one meeting, start to finish",
+    "site.hero.facts.windows": "Windows 10 and 11",
+    "site.hero.facts.key": "Your own API key",
+    "site.hero.facts.account": "No account",
+    "site.hero.stage.label": "Example: the overlay answering a question during a call",
+    "site.hero.answer":
+        "**Two things.** Elena is asking legal whether the new terms checkbox needs a review, and Daniel will have drafts of the help articles for support by Friday the 7th.",
+
+    "site.call.title": "Weekly product sync",
+    "site.call.people": "6 people",
+    "site.call.you": "You",
+    "site.call.more": "+2 more",
+    "site.call.slide.title": "Mobile checkout: what ships",
+    "site.call.slide.by": "Sofia is presenting",
+    "site.call.slide.checkout": "Guest checkout",
+    "site.call.slide.checkout.state": "In this release",
+    "site.call.slide.address": "Address verification for guest orders",
+    "site.call.slide.address.state": "Sofia, two days",
+    "site.call.slide.fraud": "Fraud rules",
+    "site.call.slide.fraud.state": "No change",
+    "site.call.mock.title": "Checkout",
+    "site.call.mock.email": "Email",
+    "site.call.mock.address": "Address",
+    "site.call.mock.todo": "To verify",
+    "site.call.mock.button": "Continue as guest",
+    "site.call.caption.name": "Marcus",
+    "site.call.caption.text": "What else is open before launch?",
+
+    "site.overlay.status.idle": "Ready",
+    "site.overlay.status.recording": "Recording",
+    "site.overlay.label.ask": "Ask AI",
+    "site.overlay.label.reply": "Reply",
+    "site.overlay.chip.record": "Record",
+    "site.overlay.chip.ask": "Ask AI",
+    "site.overlay.chip.improve": "Improve",
+    "site.overlay.chip.screenshot": "Screenshot",
+    "site.overlay.chip.fullScreenshot": "Full screenshot",
+    "site.overlay.chip.toggle": "Show/hide",
+    "site.overlay.composer": "Ask anything about your screen…",
+    "site.overlay.screen": "▧ Screen",
+    "site.overlay.mode": "General",
+    "site.overlay.listen": "Listen",
+    "site.overlay.pause": "Pause audio",
+    "site.overlay.history": "History",
+    "site.overlay.listening": "Listening… Press {keys} to end the session.",
+    "site.overlay.stopped": "Recording stopped. Your copilot is ready when you are.",
+
+    "site.what.title": "What you get",
+    "site.what.overlay.title": "An overlay that stays out of your way",
+    "site.what.overlay.body":
+        "It sits on top of your call, your slides or your editor. Move it, dim it or hide it without reaching for the mouse.",
+    "site.what.overlay.move": "Move it",
+    "site.what.overlay.dim": "Dim it",
+    "site.what.overlay.hide": "Hide it",
+    "site.what.overlay.sample":
+        "Launch stays on **March 14**. Revisit it on Monday if iOS is still blocked.",
+    "site.what.overlay.caption": "Example: the overlay over a page of notes",
+    "site.what.doc.title": "Launch plan",
+    "site.what.doc.sub": "Notes from the weekly product sync",
+    "site.what.doc.launch": "Launch",
+    "site.what.doc.launch.value": "March 14",
+    "site.what.doc.ios": "iOS",
+    "site.what.doc.ios.value": "A week behind: Apple Pay certificate",
+    "site.what.doc.next": "Next check",
+    "site.what.doc.next.value": "Monday",
+    "site.what.doc.owner": "Owner",
+    "site.what.doc.owner.value": "Marcus",
+    "site.what.doc.plan": "Payments",
+    "site.what.doc.plan.android": "Android",
+    "site.what.doc.plan.ios": "iOS",
+    "site.what.doc.plan.ready": "Done",
+    "site.what.doc.plan.blocked": "Blocked",
+    "site.what.tour": "More of the app: choose one to see it",
+    "site.what.demo.hint": "Try it here. In the app, these are the keys.",
+    "site.what.demo.left": "Left",
+    "site.what.demo.middle": "Middle",
+    "site.what.demo.right": "Right",
+    "site.what.demo.100": "100%",
+    "site.what.demo.60": "60%",
+    "site.what.demo.30": "30%",
+    "site.what.demo.shown": "Shown",
+    "site.what.demo.hidden": "Hidden",
+    "site.what.modes.title": "A mode for each kind of meeting",
+    "site.what.modes.body":
+        "{count} built-in modes, or write your own instructions. Add the files it should know about: PDF, Word, PowerPoint or text.",
+    "site.what.modes.alt":
+        "The app’s Modes page: the list of modes on the left, and the General mode’s name, instructions and files on the right.",
+    "site.what.transcript.title": "A live transcript of the call",
+    "site.what.transcript.body":
+        "It hears what your PC plays, your microphone, or both, and writes it down as the meeting goes. Copy it whenever you like.",
+    "site.what.transcript.alt":
+        "The Live transcript card of the app, with the first lines of a meeting and a Copy transcript button.",
+    "site.what.history.title": "Every meeting, kept on this PC",
+    "site.what.history.body":
+        "When a session ends, the transcript is saved and notes are written from it. Search your meetings, ask about an old one, or copy one as Markdown.",
+    "site.what.history.alt":
+        "The History page of the app: a search box above three saved sessions, each with its date and its length, and a New chat button.",
+
+    "site.meeting.title": "One meeting, start to finish",
+    "site.meeting.body":
+        "An example: a 42-minute product sync. Four key presses, and what the overlay shows after each.",
+    "site.meeting.ruler": "The session clock, from 00:00 to 42:10",
+    "site.meeting.start.title": "You start a session",
+    "site.meeting.start.body": "It listens to what your PC plays and starts the transcript.",
+    "site.meeting.ask.title": "“Is the launch date at risk?”",
+    "site.meeting.ask.body": "Someone asks. You press the keys, and it answers from what was said.",
+    "site.meeting.ask.answer":
+        "**Not yet.** Marcus said there are about eight days of buffer before code freeze.",
+    "site.meeting.screen.title": "A chart comes up on screen",
+    "site.meeting.screen.body": "You drag a box around it. It answers from the picture.",
+    "site.meeting.screen.answer":
+        "Conversion is **2.8%** and has been flat for six weeks. The biggest drop is at the payment step.",
+    "site.meeting.end.title": "You end the session",
+    "site.meeting.end.body": "The transcript is saved to History, and notes are written from it.",
+    "site.meeting.between": "The session goes on, and it keeps listening.",
+    "site.meeting.start.from": "Hears",
+    "site.meeting.ask.from": "Draws on",
+    "site.meeting.screen.from": "Reads",
+    "site.meeting.end.from": "Saves",
+    "site.meeting.end.saved": "Weekly product sync",
+    "site.meeting.end.savedMeta": "42 min · Notes",
+    "site.meeting.caption": "Example: the overlay at {time}",
+
+    "site.scene.said.launch": "Let’s start with the March 14 launch.",
+    "site.scene.said.buffer": "We have about eight days of buffer before code freeze.",
+    "site.scene.said.risk": "Is the launch date at risk?",
+    "site.scene.said.share": "Let me share the checkout numbers.",
+    "site.scene.said.close": "Good. That is all for today.",
+    "site.scene.share.by": "Sofia is presenting",
+    "site.scene.share.title": "Checkout conversion",
+    "site.scene.share.figure": "2.8%",
+    "site.scene.share.note": "Flat for six weeks",
+    "site.scene.share.cart": "Cart",
+    "site.scene.share.details": "Details",
+    "site.scene.share.payment": "Payment",
+    "site.scene.share.paid": "Paid",
+
+    "site.setup.title": "Set up in three steps",
+    "site.setup.get.title": "Get the app",
+    "site.setup.get.source": "Build it with Rust on Windows 10 or 11. The steps are on GitHub.",
+    "site.setup.get.download": "Download it and run it on Windows 10 or 11.",
+    "site.setup.get.commands": "The two commands that build and start the app",
+    "site.setup.get.file": "MeetingCopilot.exe",
+    "site.setup.get.foot.source": "Steps",
+    "site.setup.get.foot.download": "File",
+    "site.setup.get.shell": "PowerShell",
+    "site.setup.key.title": "Paste your API key",
+    "site.setup.key.body":
+        "In Settings, paste a key from OpenAI. For transcription, use the same key or one from Groq.",
+    "site.setup.key.kept": "Kept in",
+    "site.setup.key.place": "Windows Credential Manager",
+    "site.setup.start.title": "Start a session",
+    "site.setup.start.body":
+        "Join your call in any call app, then start a session. Ask whenever you like.",
+    "site.setup.start.ask": "Ask",
+    "site.setup.start.overlay": "Example: the overlay when a session starts",
+
+    "site.where.title": "What goes where",
+    "site.where.body":
+        "No account, and no server of its own. Meeting Copilot talks only to the AI provider whose key you entered.",
+    "site.where.stays.title": "Stays on this PC",
+    "site.where.stays.history": "Transcripts and meeting notes",
+    "site.where.stays.documents": "Your documents and modes",
+    "site.where.stays.settings": "Your settings",
+    "site.where.stays.key": "Your API key, in Windows Credential Manager",
+    "site.where.goes.title": "Goes to the AI provider you choose",
+    "site.where.goes.audio": "Short clips of the call’s audio",
+    "site.where.goes.question":
+        "Your question, with the transcript and the documents your mode uses",
+    "site.where.goes.screenshot": "A screenshot, only when you ask about your screen",
+    "site.where.goes.notes": "The transcript, when a session ends",
+    "site.where.back.title": "The provider sends back",
+    "site.where.provider.title": "The AI provider you choose",
+    "site.where.provider.openai": "OpenAI",
+    "site.where.provider.openai.does": "Answers, meeting notes and the transcript",
+    "site.where.provider.groq": "Groq",
+    "site.where.provider.groq.does": "The transcript only, if you choose it",
+    "site.where.back.to": "Comes back as:",
+    "site.where.back.audio": "The words that were said",
+    "site.where.back.question": "An answer",
+    "site.where.back.screenshot": "An answer about the picture",
+    "site.where.back.notes": "Meeting notes",
+
+    "site.closing.title": "Try it on your next call.",
+    "site.closing.keys": "starts a session, and ends it",
+
+    "site.footer.label": "Footer",
+    "site.footer.line": "Answers and notes from your calls, on Windows.",
+    "site.footer.page": "On this page",
+    "site.footer.get": "Get it",
+    "site.footer.need": "What it needs",
+    "site.footer.need.windows": "Windows 10 or 11",
+    "site.footer.need.key": "An OpenAI API key",
+    "site.footer.need.call": "A call, in any call app",
+    "site.footer.consent":
+        "Transcribing a call can need the consent of the people on it. Tell them when your law or your workplace asks you to.",
+    "site.footer.examples": "The meeting, names and numbers on this page are made-up examples.",
+    "site.footer.privacy": "Privacy",
+    "site.footer.terms": "Terms",
+};
+
+export function t(key: string, vars?: Record<string, string | number>): string {
+    const source = en[key] ?? key;
+    if (!vars) return source;
+    return source.replace(/\{(\w+)\}/g, (match, name: string) =>
+        name in vars ? String(vars[name]) : match,
+    );
+}
