@@ -2236,6 +2236,14 @@
             padding: 14px 14px 14px 22px;
         }
 
+        /* The slide is short here, so a line that wraps would run off it: the form gives way. */
+        @media (max-width: 1279px) {
+            .call[data-layout="presenting"] .call-slide {
+                grid-template-columns: minmax(0, 1fr) 188px;
+                gap: 22px;
+            }
+        }
+
         /* The rows share the height of the slide, whatever it is. */
         .slide-text {
             display: grid;
