@@ -10,14 +10,14 @@ const STAYS = [
 ];
 
 /** Who the app can be set to use, and for what. */
-const PROVIDERS = ["openai", "groq"];
+const PROVIDERS = ["openai", "groq", "cursor"];
 
 /** Each thing that leaves this PC, and what comes back for it. */
 const GOES = ["audio", "question", "screenshot", "notes"];
 
 /*
  * The plain account of where a meeting's data goes, drawn as what it is: one box
- * for this PC, which holds what stays and, under that, what leaves; a box for the
+ * for your computer, which holds what stays and, under that, what leaves; a box for the
  * provider, which says who it is and, under a rule, what it sends back; and two
  * lines across the gap for each thing, out and back. It names what leaves as clearly as what stays (README.md › Copy).
  */

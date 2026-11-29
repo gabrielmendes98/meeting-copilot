@@ -4,7 +4,7 @@
 
 ## Purpose
 
-- **Who it is for:** someone who sits in calls on a Windows PC and wants answers and notes from them.
+- **Who it is for:** someone who sits in calls on a Windows PC or a Mac and wants answers and notes from them.
 - **Its one job:** get that person to the app (the main button).
 - **What it leads with:** meetings. Interview modes appear by name in the list of modes and nowhere else.
 
@@ -17,7 +17,7 @@ One column of sections, each inside a 1200 px wide column. The page is dark, lik
 │ HERO                                                                     │
 │  Headline in two lines                                                   │
 │  One sentence                          [main button]  See one meeting ↓  │
-│                             Windows 10 and 11 · your own key · no account │
+│                             Windows and macOS · your own key · no account │
 │  ┌ a drawn call window: a shared slide, the people, the captions ─────┐  │
 │  │ ● ● ● ●        ┌ the overlay, at its real size ─────────────────┐  │  │
 │  └────────────────│  the answer streams in                         │──┘  │
@@ -31,7 +31,7 @@ One column of sections, each inside a 1200 px wide column. The page is dark, lik
 │  07:42, the keys, what happens       │  the call, and the overlay over it │
 │  (or, without motion, four columns under the ruler)                      │
 ├ SET UP IN THREE STEPS                                                    │
-├ WHAT GOES WHERE: this PC  ⇄  the provider you choose                     │
+├ WHAT GOES WHERE: your computer  ⇄  the provider you choose               │
 ├ CLOSING BAND: headline + [main button]      │  the keys, large           │
 └ FOOTER: the name · on this page · get it · what it needs · small print   ┘
 ```
@@ -46,7 +46,7 @@ One column of sections, each inside a 1200 px wide column. The page is dark, lik
 
 ### Hero
 
-- **Top block:** the `h1` across the top, in two lines; under it, from 1024 px in two columns, one sentence of body text on the left and, flush with the right edge, the main button, a link to the meeting section and a line of three facts (the Windows versions, your own API key, no account). Below 1024 px everything stacks.
+- **Top block:** the `h1` across the top, in two lines; under it, from 1024 px in two columns, one sentence of body text on the left and, flush with the right edge, the main button, a link to the meeting section and a line of three facts (Windows and macOS, your own API key, no account). Below 1024 px everything stacks.
 - **The stage** comes straight under it, so the first screen shows the product. Top to bottom it reads: what is shared, what is asked, what the app answers.
     - **A call, drawn in CSS as a window** on the page itself: a title bar with its buttons; a slide someone is sharing, with four people beside it (under it on a phone), each with a quiet tint of their own and the speaker edged in the sand their name has in the captions; from 1024 px the form the slide is about, as a small screen on the slide; a captions line with the question someone just asked; and the call controls. The same drawing at every width. No photographs and no other product's interface.
     - **The overlay at its real size, as a window of its own,** with a shadow. From 1280 px it lies over the lower right of the call and hangs off it, under the row of the captions and the controls, so it covers none of them. Below that it stands under the call.
@@ -63,7 +63,7 @@ Four things, each shown by the thing itself. The overlay comes first, in a panel
 | Item                                                                  | Shown by                                                                                                                                                                                                         |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The overlay stays on top of any app; keys move it, dim it and hide it | One overlay over a drawn page of notes. Beside it, each of the three things has the keys that do it in the app and a choice the reader can make on the page: Left, Middle, Right; 100%, 60%, 30%; Shown, Hidden. |
-| Meetings saved on this PC, with notes, search and Markdown export     | The History page of the app.                                                                                                                                                                                     |
+| Meetings saved locally, with notes, search and Markdown export        | The History page of the app.                                                                                                                                                                                     |
 | A live transcript of the call                                         | The Transcript page of the app.                                                                                                                                                                                  |
 | The built-in modes, your own modes, and your documents                | The Modes page of the app. The count comes from `modes.json`.                                                                                                                                                    |
 
@@ -97,7 +97,7 @@ The page's signature. The overlay shows a session clock; this section tells one 
 
 A real sequence, so it is numbered: get the app, paste your API key, start a session. Each step shows the thing itself in a frame of one height, with the number of the step before its title, one or two sentences, and one last line under a rule (where the steps are, where the key is kept, the keys that ask) that is level with its neighbours:
 
-1. a terminal window with the two commands that build and start the app (`build.json`, checked against `rust/README.md`); when a download exists, the name of the file instead;
+1. a terminal window with the commands that build and start the app on each system (`build.json`, checked against `rust/README.md` and `README.md`), and a link to each system's build steps; when a download exists, the name of the file instead;
 2. the AI agent card of the Settings page of the app, drawn with the app's own heading, labels, choice and placeholder (`key-field.json`, checked against `workspace.rs`);
 3. the keys that start a session, as key caps, and the overlay as it looks from then on.
 
@@ -107,9 +107,9 @@ Three columns from 1024 px; on a tablet one step to a row, the thing beside its 
 
 A diagram of two boxes and what crosses between them.
 
-- **Stays on this PC:** transcripts and notes, your documents and modes, your settings, and your API key (in Windows Credential Manager).
-- **Goes to the AI provider you choose**, in the same box under a rule, because it starts on this PC: short clips of the audio of the call, your question with the transcript and the documents the mode uses, a screenshot only when you ask about your screen, and the transcript when a session ends (the app writes the notes with it, `archive_session` in `controller.rs`).
-- **The AI provider you choose**, a box of the same two halves across the gap, tinted with the signal colour: who it can be (OpenAI for answers, notes and the transcript; Groq for the transcript only), and under a rule what it sends back for each thing: the words that were said, an answer, an answer about the picture, meeting notes. Both lists stand on one row pitch. From 768 px one pair of arrows crosses the gap, out in the signal colour and back in grey. On a phone what comes back is a second line under each thing, and the provider is a box of its own at the end.
+- **Stays on your computer:** transcripts and notes, your documents and modes, your settings, and your API key (in Windows Credential Manager, or encrypted on a Mac).
+- **Goes to the AI provider you choose**, in the same box under a rule, because it starts there: short clips of the audio of the call, your question with the transcript and the documents the mode uses, a screenshot only when you ask about your screen, and the transcript when a session ends (the app writes the notes with it, `archive_session` in `controller.rs`).
+- **The AI provider you choose**, a box of the same two halves across the gap, tinted with the signal colour: who it can be (OpenAI for answers, notes and the transcript; Groq for the transcript only; Cursor for answers and notes, on a Mac only), and under a rule what it sends back for each thing: the words that were said, an answer, an answer about the picture, meeting notes. Both lists stand on one row pitch. From 768 px one pair of arrows crosses the gap, out in the signal colour and back in grey. On a phone what comes back is a second line under each thing, and the provider is a box of its own at the end.
 - One statement beside the heading, on the column of the provider, in the headline face: there is no Meeting Copilot account and no Meeting Copilot server.
 
 ### Closing band
@@ -119,8 +119,12 @@ On the `signal` colour, the only loud surface on the page: a headline and the ma
 ### Footer
 
 - The name and one line on what it is.
-- **On this page:** links to the four sections. **Get it:** the main link and GitHub, plus any other link in `links.ts` that has a destination. **What it needs:** Windows, an OpenAI key, a call. The links are underlined when pointed at. From 1024 px these columns start where the keys of the band do.
+- **On this page:** links to the four sections. **Get it:** the main link and GitHub, plus any other link in `links.ts` that has a destination. **What it needs:** Windows or macOS, an OpenAI key, a call. The links are underlined when pointed at. From 1024 px these columns start where the keys of the band do.
 - Below a rule, as one small print: transcribing a call can need the consent of the other people, and the meeting on the page is made up.
+
+## Two systems
+
+The page offers the Windows app and the macOS app. They share their default shortcuts, modes and History buttons (`check-facts` holds both to it). Where they differ the page says both: the build steps, where the key is kept, and Cursor, which only the Mac app can use. The key caps are the Windows ones; beside the hero's keys, the overlay's keys, the meeting and the closing band a line gives the Mac keys (Cmd for Ctrl, Option for Alt). The pictures are of the Windows app, and the small print says so.
 
 ## Behaviour
 
@@ -137,6 +141,6 @@ None.
 ## Out of scope
 
 - Pricing, a privacy page and a terms page (no content exists).
-- A macOS section.
+- Linux and iOS: there is no app for them in this repository.
 - Stealth mode, screen-share protection and auto-answer (see Copy in the README).
 - Video, photographs and 3D. Generated imagery is to come later, as a step of its own.

@@ -1,13 +1,29 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import build from "@/content/build.json";
 import keyField from "@/content/key-field.json";
 import { t } from "@/lib/i18n";
 import { shortcutLabel } from "@/lib/keys";
-import { primaryLink } from "@/lib/links";
+import { buildLinks, primaryLink } from "@/lib/links";
 import { Icon } from "./Icon";
 import { KeyCombo } from "./KeyCap";
 import { OverlayDemo } from "./OverlayDemo";
 import { SectionHeading } from "./SectionHeading";
+
+const SYSTEMS = ["windows", "mac"] as const;
+
+/** A command. It may wrap between words, never inside one: "--release" stays whole. */
+function Command({ line }: { line: string }) {
+    return (
+        <code>
+            {line.split(" ").map((word, index) => (
+                <Fragment key={word}>
+                    {index > 0 && " "}
+                    <span className="term-word">{word}</span>
+                </Fragment>
+            ))}
+        </code>
+    );
+}
 
 /** What a step ends with: one line, level with the last line of its neighbours. */
 function Foot({ label, children }: { label: string; children: ReactNode }) {
@@ -21,8 +37,8 @@ function Foot({ label, children }: { label: string; children: ReactNode }) {
 
 /*
  * A real sequence, so it is a numbered list (docs/landing.md › Set up). Each step
- * shows the thing itself: the two commands that build the app (checked against
- * rust/README.md by check-facts), the AI agent card of the app's Settings
+ * shows the thing itself: the commands that build the app on each system (checked
+ * against rust/README.md and ../README.md by check-facts), the AI agent card of the app's Settings
  * page (drawn, with the app's own words), and the keys that start a
  * session.
  */
@@ -45,8 +61,15 @@ export function SetupSteps() {
                                         </span>
                                     </p>
                                     <pre className="term" aria-label={t("site.setup.get.commands")}>
-                                        {build.map((line) => (
-                                            <code key={line}>{line}</code>
+                                        {SYSTEMS.map((system) => (
+                                            <Fragment key={system}>
+                                                <span className="term-os">
+                                                    {t(`site.action.${system}`)}
+                                                </span>
+                                                {build[system].map((line) => (
+                                                    <Command key={line} line={line} />
+                                                ))}
+                                            </Fragment>
                                         ))}
                                     </pre>
                                 </div>
@@ -57,9 +80,21 @@ export function SetupSteps() {
                         <h3 className="step-title">{t("site.setup.get.title")}</h3>
                         <p className="step-body">{t(`site.setup.get.${primaryLink.kind}`)}</p>
                         <Foot label={t(`site.setup.get.foot.${primaryLink.kind}`)}>
-                            <a href={primaryLink.href} className="text-link">
-                                {t(primaryLink.labelKey)} <span aria-hidden="true">→</span>
-                            </a>
+                            <span className="foot-links">
+                                {primaryLink.kind === "download" && (
+                                    <a href={primaryLink.href} className="text-link">
+                                        {t(primaryLink.labelKey)}
+                                    </a>
+                                )}
+                                {SYSTEMS.filter(
+                                    (system) => primaryLink.kind === "source" || system === "mac",
+                                ).map((system) => (
+                                    <a key={system} href={buildLinks[system]} className="text-link">
+                                        {t(`site.action.${system}`)}{" "}
+                                        <span aria-hidden="true">→</span>
+                                    </a>
+                                ))}
+                            </span>
                         </Foot>
                     </li>
                     <li className="step">

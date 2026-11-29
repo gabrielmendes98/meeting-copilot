@@ -7,8 +7,10 @@
  * - src/content/modes.json must match BUILT_IN_MODES in
  *   ../rust/crates/core/src/modes.rs: same names, groups and order.
  * - the button and the audio sources some sentences rely on must be in the app.
- * - the commands in src/content/build.json must be the ones in the "Build and
- *   run" block of ../rust/README.md, in order.
+ * - the Windows commands in src/content/build.json must be the "Build and run" block
+ *   of ../rust/README.md, and the Mac ones the end of a block in ../README.md.
+ * - the Mac app (../src) must have the same default shortcuts and modes, and what the
+ *   sentences about both systems rely on.
  * - the card, provider, label and placeholder in src/content/key-field.json must be those of
  *   the agent key field in ../rust/crates/app/src/ui/workspace.rs.
  */
@@ -96,12 +98,74 @@ for (const [what, found] of relied) {
         problems.push(`i18n.ts: a sentence relies on ${what}, which the app does not have.`);
 }
 
+// ------------------------------------------------------------- the Mac app
+// The Electron app in ../src is the one the page offers on macOS. What the page says
+// of both systems has to hold there too.
+const mac = path.resolve(site, "../src");
+const macSettings = await read(path.join(mac, "settings-config.ts"));
+const macDefaults = new Map(
+    [...macSettings.matchAll(/\b([A-Z_]*HOTKEY): "((?:[^"\\]|\\.)*)"/g)]
+        .reverse()
+        .map(([, key, value]) => [key, unescape(value)]),
+);
+for (const [key, value] of Object.entries(shortcuts)) {
+    if (macDefaults.get(key) !== value) {
+        problems.push(
+            `shortcuts.json: ${key} is "${value}", but the Mac app's default is "${macDefaults.get(key)}".`,
+        );
+    }
+}
+const macModes = [
+    ...(await read(path.join(mac, "meeting-modes.ts"))).matchAll(
+        /^ {4}id: "[^"]+", title: "([^"]+)"/gm,
+    ),
+].map((m) => m[1]);
+if (macModes.join() !== modes.map((mode) => mode.title).join()) {
+    problems.push(`modes.json differs from the Mac app's built-in modes: ${macModes.join(", ")}`);
+}
+const macPage = await read(path.join(mac, "application/index.html"));
+const macContext = await read(path.join(mac, "context-extraction.ts"));
+const macReadme = (await read(path.resolve(site, "../README.md"))).replace(/\r\n/g, "\n");
+const macRelied = [
+    ["a Copy Markdown button", macPage.includes(">Copy Markdown</button>")],
+    [
+        "the three audio sources",
+        /<select name="AUDIO_SOURCE"><option value="system">.*value="microphone".*value="both"/.test(
+            macPage,
+        ),
+    ],
+    [
+        "OpenAI and Cursor, and no other provider",
+        /<select name="AGENT_PROVIDER"><option value="openai">OpenAI<\/option><option value="cursor">Cursor<\/option><\/select>/.test(
+            macPage,
+        ),
+    ],
+    [
+        "keys encrypted before they are saved",
+        (await read(path.join(mac, "settings.ts"))).includes("safeStorage.encryptString(value)"),
+    ],
+    [
+        "PowerPoint, PDF, Word and text files",
+        ["pdf", "docx", "pptx", "txt"].every((type) => macContext.includes(`"${type}"`)),
+    ],
+    ["macOS 13 or later", macReadme.includes("- macOS 13+")],
+];
+for (const [what, found] of macRelied) {
+    if (!found)
+        problems.push(`the Mac app: a sentence relies on ${what}, which its code does not show.`);
+}
+
 // ---------------------------------------------------------- build commands
 const readme = (await read(path.resolve(site, "../rust/README.md"))).replace(/\r\n/g, "\n");
 const build = await json("build.json");
-if (!readme.includes("```powershell\n" + build.join("\n") + "\n```")) {
+if (!macReadme.includes("\n" + build.mac.join("\n") + "\n```")) {
     problems.push(
-        `build.json: rust/README.md has no command block that reads "${build.join(" ; ")}".`,
+        `build.json: README.md has no command block that ends with "${build.mac.join(" ; ")}".`,
+    );
+}
+if (!readme.includes("```powershell\n" + build.windows.join("\n") + "\n```")) {
+    problems.push(
+        `build.json: rust/README.md has no command block that reads "${build.windows.join(" ; ")}".`,
     );
 }
 
@@ -139,5 +203,5 @@ if (problems.length > 0) {
     process.exit(1);
 }
 console.log(
-    `check-facts: ${Object.keys(shortcuts).length} shortcuts, ${modes.length} modes, ${relied.length} things the sentences rely on, ${build.length} build commands and the key field match the app`,
+    `check-facts: ${Object.keys(shortcuts).length} shortcuts, ${modes.length} modes, ${relied.length} things the sentences rely on, ${build.windows.length + build.mac.length} build commands and the key field match the Windows app; the shortcuts, the modes and ${macRelied.length} things match the Mac app`,
 );

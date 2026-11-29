@@ -1,1 +1,4 @@
-["cd rust", "cargo run -p meeting-copilot --release"]
+{
+    "windows": ["cd rust", "cargo run -p meeting-copilot --release"],
+    "mac": ["npm install", "npm start"]
+}

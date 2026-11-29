@@ -8,9 +8,9 @@
  */
 
 const en: Record<string, string> = {
-    "site.meta.title": "Meeting Copilot: answers and notes from your calls, on Windows",
+    "site.meta.title": "Meeting Copilot: answers and notes from your calls, on Windows and macOS",
     "site.meta.description":
-        "Meeting Copilot listens to your call, keeps a live transcript, and answers your questions about the conversation or your screen in a small overlay. For Windows, with your own API key.",
+        "Meeting Copilot listens to your call, keeps a live transcript, and answers your questions about the conversation or your screen in a small overlay. For Windows and macOS, with your own API key.",
 
     "site.brand.name": "Meeting Copilot",
     "site.brand.home": "Meeting Copilot, top of page",
@@ -20,17 +20,22 @@ const en: Record<string, string> = {
     "site.nav.meeting": "One meeting",
     "site.nav.setup": "Set up",
     "site.nav.where": "What goes where",
-    "site.action.source": "Build it from source",
+    "site.action.source": "Get the app",
+    "site.action.windows": "Windows",
+    "site.action.mac": "macOS",
+    "site.action.build.windows": "Build it on Windows",
+    "site.action.build.mac": "Build it on macOS",
     "site.action.download": "Download for Windows",
     "site.action.github": "GitHub",
 
     "site.hero.title.1": "Answers from your meeting,",
     "site.hero.title.2": "while it’s still going.",
     "site.hero.press": "You press, it answers",
+    "site.hero.press.mac": "Cmd + Enter on a Mac",
     "site.hero.body":
         "Meeting Copilot listens to your call. Press a key to ask about what was said or what is on your screen, and the answer appears in a small overlay on top.",
     "site.hero.secondary": "See one meeting, start to finish",
-    "site.hero.facts.windows": "Windows 10 and 11",
+    "site.hero.facts.systems": "Windows and macOS",
     "site.hero.facts.key": "Your own API key",
     "site.hero.facts.account": "No account",
     "site.hero.stage.label": "Example: the overlay answering a question during a call",
@@ -102,7 +107,8 @@ const en: Record<string, string> = {
     "site.what.doc.plan.ready": "Done",
     "site.what.doc.plan.blocked": "Blocked",
     "site.what.tour": "More of the app: choose one to see it",
-    "site.what.demo.hint": "Try it here. In the app, these are the keys.",
+    "site.what.demo.hint":
+        "Try it here. In the app, these are the keys. On a Mac, Ctrl is Cmd and Alt is Option.",
     "site.what.demo.left": "Left",
     "site.what.demo.middle": "Middle",
     "site.what.demo.right": "Right",
@@ -118,10 +124,10 @@ const en: Record<string, string> = {
         "The app’s Modes page: the list of modes on the left, and the General mode’s name, instructions and files on the right.",
     "site.what.transcript.title": "A live transcript of the call",
     "site.what.transcript.body":
-        "It hears what your PC plays, your microphone, or both, and writes it down as the meeting goes. Copy it whenever you like.",
+        "It hears what your computer plays, your microphone, or both, and writes it down as the meeting goes. Copy it whenever you like.",
     "site.what.transcript.alt":
         "The Live transcript card of the app, with the first lines of a meeting and a Copy transcript button.",
-    "site.what.history.title": "Every meeting, kept on this PC",
+    "site.what.history.title": "Every meeting, kept locally",
     "site.what.history.body":
         "When a session ends, the transcript is saved and notes are written from it. Search your meetings, ask about an old one, or copy one as Markdown.",
     "site.what.history.alt":
@@ -129,10 +135,10 @@ const en: Record<string, string> = {
 
     "site.meeting.title": "One meeting, start to finish",
     "site.meeting.body":
-        "An example: a 42-minute product sync. Four key presses, and what the overlay shows after each.",
+        "An example: a 42-minute product sync. Four key presses, and what the overlay shows after each. On a Mac, Ctrl is Cmd and Alt is Option.",
     "site.meeting.ruler": "The session clock, from 00:00 to 42:10",
     "site.meeting.start.title": "You start a session",
-    "site.meeting.start.body": "It listens to what your PC plays and starts the transcript.",
+    "site.meeting.start.body": "It listens to what your computer plays and starts the transcript.",
     "site.meeting.ask.title": "“Is the launch date at risk?”",
     "site.meeting.ask.body": "Someone asks. You press the keys, and it answers from what was said.",
     "site.meeting.ask.answer":
@@ -168,32 +174,34 @@ const en: Record<string, string> = {
 
     "site.setup.title": "Set up in three steps",
     "site.setup.get.title": "Get the app",
-    "site.setup.get.source": "Build it with Rust on Windows 10 or 11. The steps are on GitHub.",
-    "site.setup.get.download": "Download it and run it on Windows 10 or 11.",
-    "site.setup.get.commands": "The two commands that build and start the app",
+    "site.setup.get.source":
+        "Build it from source on Windows 10 or 11, or on macOS 13 or later. The steps are on GitHub.",
+    "site.setup.get.download":
+        "Download it and run it on Windows 10 or 11. On macOS 13 or later, build it from source.",
+    "site.setup.get.commands": "The commands that build and start the app, on Windows and on macOS",
     "site.setup.get.file": "MeetingCopilot.exe",
     "site.setup.get.foot.source": "Steps",
-    "site.setup.get.foot.download": "File",
-    "site.setup.get.shell": "PowerShell",
+    "site.setup.get.foot.download": "Get it",
+    "site.setup.get.shell": "Terminal",
     "site.setup.key.title": "Paste your API key",
     "site.setup.key.body":
         "In Settings, paste a key from OpenAI. For transcription, use the same key or one from Groq.",
-    "site.setup.key.kept": "Kept in",
-    "site.setup.key.place": "Windows Credential Manager",
+    "site.setup.key.kept": "Kept",
+    "site.setup.key.place": "in Credential Manager, or encrypted on a Mac",
     "site.setup.start.title": "Start a session",
     "site.setup.start.body":
-        "Join your call in any call app, then start a session. Ask whenever you like.",
+        "Join your call in any call app, then start a session. On a Mac, press Cmd for Ctrl, and allow recording when macOS asks.",
     "site.setup.start.ask": "Ask",
     "site.setup.start.overlay": "Example: the overlay when a session starts",
 
     "site.where.title": "What goes where",
     "site.where.body":
         "No account, and no server of its own. Meeting Copilot talks only to the AI provider whose key you entered.",
-    "site.where.stays.title": "Stays on this PC",
+    "site.where.stays.title": "Stays on your computer",
     "site.where.stays.history": "Transcripts and meeting notes",
     "site.where.stays.documents": "Your documents and modes",
     "site.where.stays.settings": "Your settings",
-    "site.where.stays.key": "Your API key, in Windows Credential Manager",
+    "site.where.stays.key": "Your API key: in Credential Manager, or encrypted on a Mac",
     "site.where.goes.title": "Goes to the AI provider you choose",
     "site.where.goes.audio": "Short clips of the call’s audio",
     "site.where.goes.question":
@@ -206,6 +214,8 @@ const en: Record<string, string> = {
     "site.where.provider.openai.does": "Answers, meeting notes and the transcript",
     "site.where.provider.groq": "Groq",
     "site.where.provider.groq.does": "The transcript only, if you choose it",
+    "site.where.provider.cursor": "Cursor",
+    "site.where.provider.cursor.does": "Answers and meeting notes, on a Mac only",
     "site.where.back.to": "Comes back as:",
     "site.where.back.audio": "The words that were said",
     "site.where.back.question": "An answer",
@@ -214,18 +224,21 @@ const en: Record<string, string> = {
 
     "site.closing.title": "Try it on your next call.",
     "site.closing.keys": "starts a session, and ends it",
+    "site.closing.mac": "On a Mac, press Cmd for Ctrl.",
 
     "site.footer.label": "Footer",
-    "site.footer.line": "Answers and notes from your calls, on Windows.",
+    "site.footer.line": "Answers and notes from your calls, on Windows and macOS.",
     "site.footer.page": "On this page",
     "site.footer.get": "Get it",
     "site.footer.need": "What it needs",
     "site.footer.need.windows": "Windows 10 or 11",
+    "site.footer.need.mac": "or macOS 13 or later",
     "site.footer.need.key": "An OpenAI API key",
     "site.footer.need.call": "A call, in any call app",
     "site.footer.consent":
         "Transcribing a call can need the consent of the people on it. Tell them when your law or your workplace asks you to.",
-    "site.footer.examples": "The meeting, names and numbers on this page are made-up examples.",
+    "site.footer.examples":
+        "The meeting, names and numbers on this page are made-up examples. The pictures show the Windows app.",
     "site.footer.privacy": "Privacy",
     "site.footer.terms": "Terms",
 };

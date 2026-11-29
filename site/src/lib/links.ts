@@ -4,7 +4,8 @@ const REPOSITORY = "https://github.com/gabrielmendes98/meeting-copilot";
 
 /*
  * The page's one job. There is no release yet, so today the button leads to the
- * build steps and says so. With VITE_DOWNLOAD_URL set it becomes the download.
+ * first set-up step, which has the build steps of each system. With
+ * VITE_DOWNLOAD_URL set it becomes the download.
  * The label always says what the click does (README.md › Links).
  */
 interface PrimaryLink {
@@ -17,9 +18,15 @@ export const primaryLink: PrimaryLink = env.downloadUrl
     ? { kind: "download", href: env.downloadUrl, labelKey: "site.action.download" }
     : {
           kind: "source",
-          href: `${REPOSITORY}/tree/rust-app/rust#build-and-run`,
+          href: "#setup",
           labelKey: "site.action.source",
       };
+
+/** Where the build steps of each system are. The two apps live on two branches. */
+export const buildLinks = {
+    windows: `${REPOSITORY}/tree/rust-app/rust#build-and-run`,
+    mac: `${REPOSITORY}/tree/main#setup`,
+} as const;
 
 export const links = {
     repository: REPOSITORY,
@@ -32,7 +39,11 @@ interface FooterLink {
 }
 
 export const footerLinks: readonly FooterLink[] = [
-    { labelKey: primaryLink.labelKey, href: primaryLink.href },
+    ...(primaryLink.kind === "download"
+        ? [{ labelKey: primaryLink.labelKey, href: primaryLink.href }]
+        : []),
+    { labelKey: "site.action.build.windows", href: buildLinks.windows },
+    { labelKey: "site.action.build.mac", href: buildLinks.mac },
     { labelKey: "site.action.github", href: links.repository },
     { labelKey: "site.footer.privacy", href: null },
     { labelKey: "site.footer.terms", href: null },

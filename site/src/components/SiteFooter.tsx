@@ -2,7 +2,12 @@ import { t } from "@/lib/i18n";
 import { footerLinks, pageLinks } from "@/lib/links";
 import { BrandMark } from "./BrandMark";
 
-const NEEDS = ["site.footer.need.windows", "site.footer.need.key", "site.footer.need.call"];
+const NEEDS = [
+    "site.footer.need.windows",
+    "site.footer.need.mac",
+    "site.footer.need.key",
+    "site.footer.need.call",
+];
 
 export function SiteFooter() {
     // A link without a destination is not rendered (README.md › Links).

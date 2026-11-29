@@ -29,6 +29,7 @@ export function ClosingBand() {
                     <p className="band-note">
                         <span className="sr-only">{shortcutLabel("HOTKEY")} </span>
                         {t("site.closing.keys")}
+                        <small>{t("site.closing.mac")}</small>
                     </p>
                 </div>
             </div>

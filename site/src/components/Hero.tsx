@@ -8,7 +8,7 @@ import { Icon } from "./Icon";
 import { KeyCombo } from "./KeyCap";
 import { OverlayDemo } from "./OverlayDemo";
 
-const FACTS = ["site.hero.facts.windows", "site.hero.facts.key", "site.hero.facts.account"];
+const FACTS = ["site.hero.facts.systems", "site.hero.facts.key", "site.hero.facts.account"];
 const LINES = ["site.hero.title.1", "site.hero.title.2"];
 
 /** When a part of the first screen arrives, after the page loads (index.css, `.enter`). */
@@ -67,7 +67,10 @@ export function Hero() {
                 </div>
                 {/* How the question was put: the keys, which go down once as the page loads. */}
                 <p className="hero-keys" aria-hidden="true">
-                    <span>{t("site.hero.press")}</span>
+                    <span>
+                        {t("site.hero.press")}
+                        <small>{t("site.hero.press.mac")}</small>
+                    </span>
                     <KeyCombo shortcut="SCREEN_ASSIST_HOTKEY" size="lg" />
                     <i className="hero-wire" />
                 </p>

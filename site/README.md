@@ -1,6 +1,6 @@
 # Meeting Copilot: the landing page
 
-The public page that says what Meeting Copilot does and sends a visitor to get it. It presents the Windows app in [`../rust`](../rust/README.md).
+The public page that says what Meeting Copilot does and sends a visitor to get it. It presents the Windows app in [`../rust`](../rust/README.md) and the macOS app in [`../src`](../README.md). The pictures on the page are of the Windows app, and the page says so.
 
 The page itself is specified in [docs/landing.md](docs/landing.md). This file holds the rules every page of the site follows.
 
@@ -56,7 +56,8 @@ The overlay shown on the page is drawn with the product's own stylesheet, not a 
 - a shortcut in `src/content/shortcuts.json` differs from `SETTING_DEFAULTS` in `../rust/crates/core/src/settings.rs`;
 - `src/content/modes.json` differs from `BUILT_IN_MODES` in `../rust/crates/core/src/modes.rs`, in name, group or order;
 - the app lost a button or an audio source that a sentence of the page relies on (Copy Markdown; the PC, the microphone, both);
-- the commands in `src/content/build.json` are not the "Build and run" block of `../rust/README.md`;
+- the commands in `src/content/build.json` are not the "Build and run" block of `../rust/README.md` (Windows) and the end of the Setup block of `../README.md` (macOS);
+- the Mac app in `../src` has other default shortcuts or modes, or lacks something a sentence about both systems relies on;
 - the card, provider, label or placeholder in `src/content/key-field.json` is not that of the agent key field in `../rust/crates/app/src/ui/workspace.rs`.
 
 ### Identity
@@ -73,16 +74,18 @@ The page uses the app's own colours (`../rust/crates/app/src/theme.rs`), so some
 A claim on the site must be true of the app as it is today.
 
 - **May claim:**
-    - It listens to what the PC plays, the microphone, or both, and shows a live transcript.
+    - It runs on Windows 10 and 11 and on macOS 13 or later, and nowhere else. There is no Linux app and no iOS app in this repository.
+    - It listens to what the computer plays, the microphone, or both, and shows a live transcript.
     - Questions about the conversation or the screen (a region or the whole screen), answered in an overlay that stays on top.
     - The built-in modes plus your own, with your documents (PDF, Word, PowerPoint, text).
-    - Meetings saved to History on this PC with AI notes, search, and Markdown export.
-    - No account. Your own API key, kept in Windows Credential Manager.
+    - Meetings saved to History on the computer with AI notes, search, and Markdown export.
+    - No account. Your own API key, kept in Windows Credential Manager, or encrypted on a Mac.
 - **May not claim:**
     - That it is undetectable or invisible on a shared screen. The app's own text says that protection is best effort.
     - "Nothing leaves your PC." Audio, questions and screenshots go to the AI provider the user chooses, and the page says so.
     - Zoom, Meet or Teams by name. The app has not been run on a real call. The page says "any call app".
-    - On-device transcription, the Cursor provider, or macOS.
+    - On-device transcription. The Cursor provider is named once, in What goes where, because on a Mac it can be sent things.
+    - Linux, iOS or any system without an app in this repository.
     - "Free" or "open source" (the repository has no license), prices, speed or accuracy figures, model names, customer names or testimonials.
 - **Not shown:** stealth mode, screen-share protection and auto-answer. They exist in the app, but they don't fit a page about meetings, and the first two can't be promised. Interview modes appear by name in the list of modes.
 - **Examples are fictional.** The example meeting is the product sync the mock server uses (`../rust/crates/mock/src/script.rs`). Every example is labelled as one.
@@ -91,11 +94,11 @@ A claim on the site must be true of the app as it is today.
 
 `src/lib/links.ts` holds every destination. A link without a destination is not rendered, so the page has no dead links.
 
-| Link           | Destination                                                                                                                                                                                    |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Main button    | Today: the build steps on GitHub, labelled "Build it from source". With `VITE_DOWNLOAD_URL` set, the release file, labelled "Download for Windows". The label always says what the click does. |
-| GitHub         | The repository.                                                                                                                                                                                |
-| Privacy, Terms | Not rendered until the pages exist.                                                                                                                                                            |
+| Link           | Destination                                                                                                                                                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Main button    | Today: the first set-up step, labelled "Get the app", which links to the build steps of each system. With `VITE_DOWNLOAD_URL` set, the release file, labelled "Download for Windows". The label always says what the click does. |
+| GitHub         | The repository.                                                                                                                                                                                                                  |
+| Privacy, Terms | Not rendered until the pages exist.                                                                                                                                                                                              |
 
 ## Screenshots of the app
 
